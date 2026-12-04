@@ -61,7 +61,15 @@
                     S.downhill(175, 95),
                     S.uphill(145, 110)
                 ],
-                checkpointFractions: [0.34, 0.72]
+                checkpointFractions: [0.34, 0.72],
+                obstacleSpecs: [
+                    { frac: 0.22, lane: 1, kind: 'rock', label: 'Shore Boulder', width: 22, height: 16 },
+                    { frac: 0.48, lane: -1, kind: 'arch', label: 'Low Driftwood', width: 24, height: 14, cargoOnly: true },
+                    { frac: 0.64, lane: 1, kind: 'rock', label: 'Reef Spur', width: 22, height: 16 }
+                ],
+                blockedSpecs: [
+                    { frac: 0.80, blockedLane: 'top', label: 'Barnacle Slide' }
+                ]
             },
             tidepools: [
                 { x: 310, y: 642, rx: 105, ry: 20 },
@@ -124,7 +132,15 @@
                     S.uneven(-320, -25, 0.76),
                     S.uphill(-360, 75)
                 ],
-                checkpointFractions: [0.26, 0.56, 0.82]
+                checkpointFractions: [0.26, 0.56, 0.82],
+                obstacleSpecs: [
+                    { frac: 0.18, lane: -1, kind: 'rock', label: 'Barnacle Rock', width: 22, height: 16 },
+                    { frac: 0.39, lane: 1, kind: 'arch', label: 'Timber Beam', width: 24, height: 14, cargoOnly: true },
+                    { frac: 0.71, lane: -1, kind: 'rock', label: 'Shelf Stone', width: 24, height: 16 }
+                ],
+                blockedSpecs: [
+                    { frac: 0.63, blockedLane: 'bottom', label: 'Rockslide' }
+                ]
             },
             tidepools: [
                 { x: 250, y: 644, rx: 95, ry: 18 },
@@ -192,7 +208,16 @@
                     S.downhill(355, 55),
                     S.straight(345)
                 ],
-                checkpointFractions: [0.25, 0.54, 0.82]
+                checkpointFractions: [0.25, 0.54, 0.82],
+                obstacleSpecs: [
+                    { frac: 0.16, lane: 1, kind: 'rock', label: 'Kelp Boulder', width: 22, height: 16 },
+                    { frac: 0.34, lane: -1, kind: 'arch', label: 'Kelp Overhang', width: 24, height: 14, cargoOnly: true },
+                    { frac: 0.62, lane: 1, kind: 'rock', label: 'Basalt Knob', width: 24, height: 16 },
+                    { frac: 0.88, lane: -1, kind: 'arch', label: 'Buoy Spar', width: 22, height: 14, cargoOnly: true }
+                ],
+                blockedSpecs: [
+                    { frac: 0.45, blockedLane: 'top', label: 'Reef Barrier' }
+                ]
             },
             tidepools: [
                 { x: 370, y: 644, rx: 110, ry: 20 },
@@ -258,7 +283,17 @@
                     S.uneven(325, 25, 0.78),
                     S.uphill(390, 40)
                 ],
-                checkpointFractions: [0.24, 0.53, 0.81]
+                checkpointFractions: [0.24, 0.53, 0.81],
+                obstacleSpecs: [
+                    { frac: 0.17, lane: -1, kind: 'rock', label: 'Vent Rock', width: 24, height: 16 },
+                    { frac: 0.35, lane: 1, kind: 'arch', label: 'Steam Arch', width: 24, height: 14, cargoOnly: true },
+                    { frac: 0.63, lane: -1, kind: 'rock', label: 'Fissure Slab', width: 24, height: 16 },
+                    { frac: 0.87, lane: 1, kind: 'rock', label: 'Basalt Ridge', width: 22, height: 16 }
+                ],
+                blockedSpecs: [
+                    { frac: 0.47, blockedLane: 'bottom', label: 'Fissure Block' },
+                    { frac: 0.74, blockedLane: 'top', label: 'Vent Gate' }
+                ]
             },
             tidepools: [
                 { x: 260, y: 644, rx: 95, ry: 18 },
@@ -324,7 +359,18 @@
                     S.switchback(-165, 115),
                     S.uphill(710, 45)
                 ],
-                checkpointFractions: [0.26, 0.55, 0.83]
+                checkpointFractions: [0.26, 0.55, 0.83],
+                obstacleSpecs: [
+                    { frac: 0.18, lane: 1, kind: 'rock', label: 'Gorge Stone', width: 24, height: 16 },
+                    { frac: 0.36, lane: -1, kind: 'arch', label: 'Riptide Arch', width: 24, height: 14, cargoOnly: true },
+                    { frac: 0.62, lane: 1, kind: 'rock', label: 'Surge Rock', width: 24, height: 16 },
+                    { frac: 0.76, lane: -1, kind: 'arch', label: 'Timber Piling', width: 24, height: 14, cargoOnly: true },
+                    { frac: 0.90, lane: 1, kind: 'rock', label: 'Cove Outcrop', width: 22, height: 16 }
+                ],
+                blockedSpecs: [
+                    { frac: 0.48, blockedLane: 'top', label: 'Basalt Slide' },
+                    { frac: 0.70, blockedLane: 'bottom', label: 'Driftwood Jam' }
+                ]
             },
             tidepools: [
                 { x: 450, y: 646, rx: 110, ry: 20 },
@@ -393,7 +439,18 @@
                     S.uneven(460, -25, 0.92),
                     S.uphill(255, 25)
                 ],
-                checkpointFractions: [0.2, 0.44, 0.68, 0.88]
+                checkpointFractions: [0.2, 0.44, 0.68, 0.88],
+                obstacleSpecs: [
+                    { frac: 0.14, lane: -1, kind: 'rock', label: 'Trench Spire', width: 24, height: 16 },
+                    { frac: 0.30, lane: 1, kind: 'arch', label: 'Deep Overhang', width: 24, height: 14, cargoOnly: true },
+                    { frac: 0.51, lane: -1, kind: 'rock', label: 'Slate Block', width: 24, height: 16 },
+                    { frac: 0.74, lane: 1, kind: 'arch', label: 'Reef Spar', width: 24, height: 14, cargoOnly: true },
+                    { frac: 0.91, lane: -1, kind: 'rock', label: 'Crest Boulder', width: 22, height: 16 }
+                ],
+                blockedSpecs: [
+                    { frac: 0.38, blockedLane: 'bottom', label: 'Trench Gate' },
+                    { frac: 0.61, blockedLane: 'top', label: 'Slate Barrier' }
+                ]
             },
             tidepools: [
                 { x: 350, y: 645, rx: 100, ry: 18 },
@@ -464,7 +521,20 @@
                     S.uneven(-440, 10, 0.98),
                     S.straight(-275)
                 ],
-                checkpointFractions: [0.2, 0.44, 0.68, 0.88]
+                checkpointFractions: [0.2, 0.44, 0.68, 0.88],
+                obstacleSpecs: [
+                    { frac: 0.14, lane: 1, kind: 'rock', label: 'Maelstrom Rock', width: 24, height: 16 },
+                    { frac: 0.28, lane: -1, kind: 'arch', label: 'Abyssal Beam', width: 24, height: 14, cargoOnly: true },
+                    { frac: 0.50, lane: 1, kind: 'rock', label: 'Basalt Fang', width: 24, height: 16 },
+                    { frac: 0.63, lane: -1, kind: 'arch', label: 'Vortex Arch', width: 24, height: 14, cargoOnly: true },
+                    { frac: 0.78, lane: 1, kind: 'rock', label: 'Tide Boulder', width: 24, height: 16 },
+                    { frac: 0.92, lane: -1, kind: 'arch', label: 'Beacon Piling', width: 22, height: 14, cargoOnly: true }
+                ],
+                blockedSpecs: [
+                    { frac: 0.36, blockedLane: 'top', label: 'Reef Blockade' },
+                    { frac: 0.56, blockedLane: 'bottom', label: 'Stone Slide' },
+                    { frac: 0.83, blockedLane: 'top', label: 'Abyssal Gate' }
+                ]
             },
             tidepools: [
                 { x: 420, y: 646, rx: 115, ry: 20 },
@@ -487,10 +557,80 @@
         }
     ];
 
-    // Pre-build smooth switchback routes and expose spawn/goalZone/windingPath for all modules
+    /**
+     * Converts route-relative obstacle and blocked-section specs into world-space AABBs.
+     * @param {Object} route
+     * @param {Object} routeSpec
+     * @param {number} levelId
+     * @returns {{ obstacles: Array<Object>, blockedSections: Array<Object> }}
+     */
+    function buildRouteCollisions(route, routeSpec, levelId) {
+        const obstacles = [];
+        const blockedSections = [];
+
+        const obsSpecs = Array.isArray(routeSpec.obstacleSpecs) ? routeSpec.obstacleSpecs : [];
+        for (let i = 0; i < obsSpecs.length; i++) {
+            const spec = obsSpecs[i];
+            const dist = route.totalLength * spec.frac;
+            const sample = Path.sampleAtDistance(route, dist);
+            const laneOffset = spec.lane * (spec.cargoOnly ? 14 : 21);
+            const cx = sample.x + sample.normalX * laneOffset;
+            const cy = sample.y + sample.normalY * laneOffset + (spec.cargoOnly ? 4 : 2);
+            const w = spec.width || 22;
+            const h = spec.height || 16;
+
+            obstacles.push({
+                id: 'lvl' + levelId + '_obs_' + i,
+                kind: spec.kind || 'rock',
+                label: spec.label || 'Rock',
+                cargoOnly: Boolean(spec.cargoOnly),
+                x: cx - w / 2,
+                y: cy - h / 2,
+                width: w,
+                height: h,
+                cx: cx,
+                cy: cy
+            });
+        }
+
+        const blockSpecs = Array.isArray(routeSpec.blockedSpecs) ? routeSpec.blockedSpecs : [];
+        for (let i = 0; i < blockSpecs.length; i++) {
+            const b = blockSpecs[i];
+            const dist = route.totalLength * b.frac;
+            const sample = Path.sampleAtDistance(route, dist);
+            const sideSign = b.blockedLane === 'top' ? -1 : 1;
+            const cx = sample.x + sample.normalX * (sideSign * 11);
+            const cy = sample.y + sample.normalY * (sideSign * 11);
+
+            blockedSections.push({
+                id: 'lvl' + levelId + '_block_' + i,
+                dist: dist,
+                halfSpan: 14,
+                blockedLane: b.blockedLane || 'top',
+                label: b.label || 'Blocked',
+                x: cx - 12,
+                y: cy - 10,
+                width: 24,
+                height: 20,
+                cx: cx,
+                cy: cy,
+                normalX: sample.normalX,
+                normalY: sample.normalY,
+                tangentX: sample.tangentX,
+                tangentY: sample.tangentY
+            });
+        }
+
+        return { obstacles: obstacles, blockedSections: blockedSections };
+    }
+
+    // Pre-build smooth switchback routes and expose spawn/goalZone/windingPath/obstacles
     for (let i = 0; i < LEVEL_DEFINITIONS.length; i++) {
         const def = LEVEL_DEFINITIONS[i];
         def.route = Path.buildRoute(def.routeSpec);
+        const colData = buildRouteCollisions(def.route, def.routeSpec, def.id);
+        def.obstacles = colData.obstacles;
+        def.blockedSections = colData.blockedSections;
         def.spawn = { x: def.route.start.x, y: def.route.start.y };
         def.goalZone = {
             x: def.route.end.x,

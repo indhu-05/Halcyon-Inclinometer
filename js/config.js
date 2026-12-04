@@ -10,7 +10,7 @@
 
     const CONFIG = Object.freeze({
         GAME_TITLE: 'Tidepool Eddy Inclinometer',
-        VERSION: '0.9.0-phase9',
+        VERSION: '0.10.0-phase10',
 
         STORAGE_KEY: 'tidepool_eddy_inclinometer_v1',
 
@@ -71,6 +71,17 @@
             RIG_BASE_MASS_KG: 14.0,
             CARGO_BIAS_GAIN: 3.6,
             CARGO_MOMENT_GAIN: 0.42
+        }),
+
+        // Sprite collision & recovery tuning
+        COLLISION: Object.freeze({
+            RECOVERY_DURATION: 1.15,   // Seconds of recovery protection after major collision
+            FLASH_DURATION: 0.45,      // Seconds for visual impact flash
+            BOUNDARY_COOLDOWN: 0.55,   // Minimum seconds between repeated boundary warnings
+            IMPACT_SHOCK_PENALTY: 24,  // Temporary load stability drop on major impact
+            CARGO_IMPACT_PENALTY: 32,  // Stronger stability drop when cargo hits overhead obstacle
+            SHOCK_RECOVERY_RATE: 18,   // Stability % recovered per second after impact
+            REBOUND_DAMPING: 0.35      // Velocity rebound multiplier on impact
         }),
 
         // Seven coastal cargo load types with distinct weight & CoM profiles

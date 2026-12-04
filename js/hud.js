@@ -283,25 +283,46 @@
     }
 
     /**
-     * Renders a minimal warning pill below the HUD bar when cargo approaches unsafe tilt.
+     * Renders a minimal collision or unsafe-tilt warning pill below the top HUD bar.
      * @param {CanvasRenderingContext2D} ctx
      */
     function renderUnsafeWarningBanner(ctx) {
         if (State.gameStatus !== CONFIG.STATUS.PLAYING) return;
-        if (!State.unsafeTiltWarning && State.balanceZone !== 'critical') return;
+
+        const col = State.collision;
+        const hasCollisionAlert = col && (col.flashTimer > 0 || col.recoveryTimer > 0.45) && col.lastMessage;
+        const hasTiltAlert = State.unsafeTiltWarning || State.balanceZone === 'critical';
+
+        if (!hasCollisionAlert && !hasTiltAlert) return;
 
         const { LOGICAL_WIDTH: W } = CONFIG.CANVAS;
-        const pulse = 0.72 + 0.28 * Math.sin(State.elapsedTime * 10);
-        const isCritical = State.balanceZone === 'critical';
+        const pulse = 0.76 + 0.24 * Math.sin(State.elapsedTime * 11);
 
-        const pillW = 330;
+        let message = '';
+        let isCritical = State.balanceZone === 'critical';
+
+        if (hasCollisionAlert) {
+            message = col.lastMessage;
+            if (col.recoveryTimer > 0.1) {
+                message += ' \u00B7 RECOVERING';
+            }
+            if (col.lastType === 'cargo_obstacle' || col.lastType === 'blocked_section') {
+                isCritical = true;
+            }
+        } else {
+            message = isCritical
+                ? 'UNSAFE CARGO TILT \u2014 COUNTER-STEER TO STABILIZE'
+                : 'CARGO BALANCE CAUTION \u2014 EASE TURNS';
+        }
+
+        const pillW = 380;
         const pillH = 26;
         const pillX = (W - pillW) / 2;
         const pillY = 74;
 
         ctx.save();
         ctx.globalAlpha *= pulse;
-        ctx.fillStyle = isCritical ? 'rgba(138, 34, 30, 0.88)' : 'rgba(122, 86, 20, 0.84)';
+        ctx.fillStyle = isCritical ? 'rgba(138, 34, 30, 0.9)' : 'rgba(122, 86, 20, 0.86)';
         ctx.strokeStyle = isCritical ? '#eb5e55' : '#f2c14e';
         ctx.lineWidth = 1.5;
         traceRoundedRect(ctx, pillX, pillY, pillW, pillH, 999);
@@ -309,15 +330,9 @@
         ctx.stroke();
 
         ctx.fillStyle = '#ffffff';
-        ctx.font = '700 12px "Segoe UI", sans-serif';
+        ctx.font = '700 11px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(
-            isCritical
-                ? 'UNSAFE CARGO TILT \u2014 COUNTER-STEER TO STABILIZE'
-                : 'CARGO BALANCE CAUTION \u2014 EASE TURNS',
-            W / 2,
-            pillY + 17
-        );
+        ctx.fillText(message, W / 2, pillY + 17, pillW - 24);
         ctx.restore();
     }
 

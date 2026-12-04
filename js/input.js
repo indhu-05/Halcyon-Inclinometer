@@ -11,9 +11,10 @@
     const { CONFIG, State, StateActions } = Tidepool;
 
     const pressedKeys = new Set();
-    const touchState = { left: false, right: false };
+    const touchState = { left: false, right: false, laneDir: 0 };
     let leftBtnEl = null;
     let rightBtnEl = null;
+    let canvasEl = null;
     let initialized = false;
 
     const PREVENT_DEFAULT_KEYS = new Set([
@@ -42,6 +43,7 @@
         pressedKeys.clear();
         touchState.left = false;
         touchState.right = false;
+        touchState.laneDir = 0;
         if (leftBtnEl) leftBtnEl.classList.remove('is-pressed');
         if (rightBtnEl) rightBtnEl.classList.remove('is-pressed');
     }
@@ -138,7 +140,27 @@
         if (State.gameStatus === CONFIG.STATUS.READY || State.gameStatus === CONFIG.STATUS.PAUSED) {
             StateActions.setGameStatus(CONFIG.STATUS.PLAYING);
             syncMenuUI();
+            return;
         }
+
+        // Allow mobile/pointer users to steer lane up/down by pressing above/below the rig
+        if (
+            State.gameStatus === CONFIG.STATUS.PLAYING &&
+            canvasEl &&
+            Tidepool.Renderer &&
+            Tidepool.GameLoop
+        ) {
+            const metrics = Tidepool.GameLoop.getViewportMetrics();
+            const logical = Tidepool.Renderer.screenToLogical(event.clientX, event.clientY, canvasEl, metrics);
+            const dy = logical.y - State.playerPosition.y;
+            if (Math.abs(dy) > 26) {
+                touchState.laneDir = dy < 0 ? -1 : 1;
+            }
+        }
+    }
+
+    function onCanvasPointerUp() {
+        touchState.laneDir = 0;
     }
 
     function onWheel(event) {
@@ -215,6 +237,7 @@
 
         leftBtnEl = global.document.getElementById('btn-touch-left');
         rightBtnEl = global.document.getElementById('btn-touch-right');
+        canvasEl = canvas || null;
 
         global.addEventListener('keydown', onKeyDown, { passive: false });
         global.addEventListener('keyup', onKeyUp);
@@ -226,6 +249,8 @@
 
         if (canvas) {
             canvas.addEventListener('pointerdown', onCanvasPointerDown);
+            canvas.addEventListener('pointerup', onCanvasPointerUp);
+            canvas.addEventListener('pointercancel', onCanvasPointerUp);
             canvas.addEventListener('touchstart', preventBrowserGesture, { passive: false });
             canvas.addEventListener('touchmove', preventBrowserGesture, { passive: false });
             canvas.addEventListener('touchend', preventBrowserGesture, { passive: false });
@@ -251,6 +276,7 @@
         if (pressedKeys.has('ArrowRight') || pressedKeys.has('KeyD') || touchState.right) x += 1;
         if (pressedKeys.has('ArrowUp') || pressedKeys.has('KeyW')) y -= 1;
         if (pressedKeys.has('ArrowDown') || pressedKeys.has('KeyS')) y += 1;
+        if (y === 0 && touchState.laneDir !== 0) y = touchState.laneDir;
 
         if (x !== 0 && y !== 0) {
             const invSqrt2 = Math.SQRT1_2;

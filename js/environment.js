@@ -474,6 +474,137 @@
     }
 
     /**
+     * Draws route-side rocks and cargo-height driftwood overhangs from levelData.obstacles.
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {Array<Object>} obstacles
+     * @param {Object} theme
+     */
+    function drawRouteObstacles(ctx, obstacles, theme) {
+        if (!Array.isArray(obstacles) || obstacles.length === 0) return;
+        const { PALETTE } = CONFIG;
+
+        ctx.save();
+        for (let i = 0; i < obstacles.length; i++) {
+            const obs = obstacles[i];
+            const cx = obs.x + obs.width / 2;
+            const cy = obs.y + obs.height / 2;
+
+            if (obs.cargoOnly) {
+                // Overhead cargo-height driftwood/reef spar with caution stripes
+                ctx.fillStyle = PALETTE.SHADOW_SOFT;
+                ctx.beginPath();
+                ctx.ellipse(cx + 2, cy + obs.height * 0.75, obs.width * 0.55, 4, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#7a5233';
+                ctx.strokeStyle = '#243a42';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.rect(obs.x, obs.y, obs.width, obs.height);
+                ctx.fill();
+                ctx.stroke();
+
+                // Caution stripes
+                ctx.fillStyle = PALETTE.CORAL_ACCENT;
+                ctx.fillRect(obs.x + 3, obs.y + 3, 5, obs.height - 6);
+                ctx.fillRect(obs.x + obs.width - 8, obs.y + 3, 5, obs.height - 6);
+            } else {
+                // Route boulder obstacle
+                ctx.fillStyle = PALETTE.SHADOW_SOFT;
+                ctx.beginPath();
+                ctx.ellipse(cx + 2, cy + obs.height * 0.35, obs.width * 0.56, obs.height * 0.32, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = theme.cliffBase;
+                ctx.strokeStyle = '#243a42';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, obs.width * 0.5, obs.height * 0.5, 0.08, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = theme.cliffHighlight;
+                ctx.beginPath();
+                ctx.ellipse(cx - 2, cy - 2, obs.width * 0.3, obs.height * 0.25, -0.1, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        ctx.restore();
+    }
+
+    /**
+     * Draws blocked coastal path barriers with clear coral/cream warning chevrons.
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {Array<Object>} blockedSections
+     */
+    function drawBlockedSections(ctx, blockedSections) {
+        if (!Array.isArray(blockedSections) || blockedSections.length === 0) return;
+        const { PALETTE } = CONFIG;
+
+        ctx.save();
+        for (let i = 0; i < blockedSections.length; i++) {
+            const b = blockedSections[i];
+            const angle = Math.atan2(b.tangentY || 0, b.tangentX || 1);
+
+            ctx.save();
+            ctx.translate(b.cx, b.cy);
+            ctx.rotate(angle);
+
+            // Soft shadow
+            ctx.fillStyle = PALETTE.SHADOW_SOFT;
+            ctx.beginPath();
+            ctx.ellipse(1, 5, 13, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rockslide barrier base
+            ctx.fillStyle = PALETTE.ROCK_BASE;
+            ctx.strokeStyle = '#1d343d';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.rect(-11, -8, 22, 16);
+            ctx.fill();
+            ctx.stroke();
+
+            // Caution warning bar across barrier
+            ctx.fillStyle = PALETTE.CORAL_ACCENT;
+            ctx.fillRect(-9, -3, 18, 6);
+            ctx.fillStyle = PALETTE.SAND_LIGHT;
+            ctx.fillRect(-5, -3, 4, 6);
+            ctx.fillRect(3, -3, 4, 6);
+
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+
+    /**
+     * Draws transient impact splash ring when a sprite collision occurs.
+     * @param {CanvasRenderingContext2D} ctx
+     */
+    function drawCollisionImpactEffect(ctx) {
+        const col = State && State.collision;
+        if (!col || col.flashTimer <= 0.005) return;
+
+        const progress = 1 - Math.min(1, col.flashTimer / CONFIG.COLLISION.FLASH_DURATION);
+        const radius = 10 + progress * 24;
+        const alpha = Math.max(0, 1 - progress);
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(235, 94, 85, ' + (0.85 * alpha).toFixed(2) + ')';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(col.lastHitX, col.lastHitY, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(244, 251, 252, ' + (0.7 * alpha).toFixed(2) + ')';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(col.lastHitX, col.lastHitY, radius * 0.62, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    /**
      * Draws coastal brass survey checkpoints along the switchback route.
      * Highlights checkpoints dynamically once reached.
      * @param {CanvasRenderingContext2D} ctx
@@ -731,8 +862,10 @@
         // 5. Sandy Seabed & Rocky Tidepool Basins
         drawSeabedAndStaticTidepools(cacheCtx, levelData, W, H, SEABED_Y);
 
-        // 6. Basalt Platform Shelves & Decorative Rocks & Coastal Shells
+        // 6. Basalt Platform Shelves, Route Obstacles, Blocked Barriers & Props
         drawPlatforms(cacheCtx, levelData.platforms);
+        drawRouteObstacles(cacheCtx, levelData.obstacles, theme);
+        drawBlockedSections(cacheCtx, levelData.blockedSections);
 
         for (let i = 0; i < theme.rocks.length; i++) {
             drawRockCluster(cacheCtx, theme.rocks[i], theme);
@@ -871,11 +1004,12 @@
         }
         ctx.restore();
 
-        // 4. Swaying sea plants & Checkpoints
+        // 4. Swaying sea plants, Checkpoints & Collision Impact Ring
         for (let i = 0; i < theme.plants.length; i++) {
             drawSeaPlant(ctx, theme.plants[i], theme.kelpTint, time);
         }
         drawCheckpoints(ctx, levelData.route, time);
+        drawCollisionImpactEffect(ctx);
 
         // 5. Calm eddy guide rings (clear visual preview for Phase 05 mechanics)
         ctx.save();

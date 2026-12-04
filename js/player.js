@@ -1,16 +1,16 @@
 /**
  * player.js
  * Player entity controller navigating along smooth switchback coastal routes,
- * clamped within visible path boundaries, tracking checkpoints and distance,
- * and coupling slopes, sharp turns, and uneven terrain to rig/plumb-bob physics.
+ * detecting sprite collisions against path boundaries, blocked sections, rocks,
+ * and cargo obstacles with smooth movement correction and a recovery period.
  */
 (function (global) {
     'use strict';
 
     const Tidepool = (global.Tidepool = global.Tidepool || {});
-    const { CONFIG, State, StateActions, Physics, Path, Sprites } = Tidepool;
+    const { CONFIG, State, StateActions, Physics, Collision, Path, Sprites } = Tidepool;
 
-    const MAX_LATERAL_OFFSET = 8;
+    const MAX_LATERAL_OFFSET = 13;
 
     const characterSprite = new Sprites.PlayerCharacterSprite({
         x: CONFIG.PLAYER.START_X - 24,
@@ -70,14 +70,23 @@
             const rigTiltRad = (State.balance * Math.PI) / 180;
             const plumbAngleRad = (State.plumbBobAngle * Math.PI) / 180;
 
+            const col = State.collision;
+            const shakeAmp = col && col.shakeTimer > 0 ? Math.sin(State.elapsedTime * 55) * 2.4 * (col.shakeTimer / 0.25) : 0;
+            const recoveryAlpha =
+                col && col.recoveryTimer > 0
+                    ? 0.72 + 0.28 * Math.sin(State.elapsedTime * 18)
+                    : 1;
+
             characterSprite.setScale(s);
             characterSprite.facing = this.facing;
-            characterSprite.setPosition(pos.x - 24 * s * this.facing, pos.y + bob * 0.65);
+            characterSprite.alpha = recoveryAlpha;
+            characterSprite.setPosition(pos.x - 24 * s * this.facing + shakeAmp, pos.y + bob * 0.65);
             characterSprite.setRotation(rigTiltRad * 0.25);
 
             rigSprite.setScale(s);
             rigSprite.facing = this.facing;
-            rigSprite.setPosition(pos.x + 12 * s * this.facing, pos.y + bob);
+            rigSprite.alpha = recoveryAlpha;
+            rigSprite.setPosition(pos.x + 12 * s * this.facing + shakeAmp, pos.y + bob);
             rigSprite.setRotation(rigTiltRad);
             rigSprite.balanceZone = State.balanceZone;
             rigSprite.instabilityWarning = State.instabilityWarning;
@@ -85,6 +94,7 @@
             const deckPos = rigSprite.getCargoDeckWorldPosition();
             cargoSprite.setScale(s);
             cargoSprite.facing = this.facing;
+            cargoSprite.alpha = recoveryAlpha;
             cargoSprite.setPosition(deckPos.x, deckPos.y);
             cargoSprite.setRotation(rigTiltRad);
             cargoSprite.loadType = State.cargo.type;
@@ -97,6 +107,7 @@
             const pivotPos = rigSprite.getPivotWorldPosition();
             plumbBobSprite.setScale(s);
             plumbBobSprite.facing = this.facing;
+            plumbBobSprite.alpha = recoveryAlpha;
             plumbBobSprite.setPosition(pivotPos.x, pivotPos.y);
             plumbBobSprite.setRotation(plumbAngleRad);
         },
@@ -125,7 +136,7 @@
         },
 
         /**
-         * Resets player position, route progress, pendulum state, and sprites.
+         * Resets player position, route progress, collision state, and sprites.
          * @param {{ x: number, y: number }} [spawn]
          */
         reset(spawn) {
@@ -151,13 +162,25 @@
             State.balanceZone = 'safe';
             State.instabilityWarning = 0;
             State.unsafeTiltWarning = false;
+            State.loadShockPenalty = 0;
+            if (State.collision) {
+                State.collision.totalCount = 0;
+                State.collision.lastType = 'none';
+                State.collision.lastMessage = '';
+                State.collision.lastSourceId = null;
+                State.collision.recoveryTimer = 0;
+                State.collision.flashTimer = 0;
+                State.collision.shakeTimer = 0;
+                State.collision.boundaryCooldown = 0;
+                State.collision.activeContactIds = [];
+            }
             StateActions.syncPlayerPosition(this.x, this.y);
             this.syncSprites(0);
         },
 
         /**
-         * Updates path-locked navigation, checkpoint detection, slope/turn/uneven
-         * inclinometer physics, and sprite animations.
+         * Updates path-locked navigation, sprite collisions, recovery timers,
+         * checkpoint detection, and inclinometer physics.
          * @param {number} dt - Delta time in seconds
          * @param {{ x: number, y: number }} inputAxis - Normalized input vector
          * @param {Object} levelData - Active level configuration
@@ -170,6 +193,16 @@
             this.bobPhase += dt * 2.2;
             if (warningCooldown > 0) {
                 warningCooldown = Math.max(0, warningCooldown - dt);
+            }
+
+            // Decay collision recovery, flash, shake, and temporary shock penalty
+            const col = State.collision;
+            if (col.recoveryTimer > 0) col.recoveryTimer = Math.max(0, col.recoveryTimer - dt);
+            if (col.flashTimer > 0) col.flashTimer = Math.max(0, col.flashTimer - dt);
+            if (col.shakeTimer > 0) col.shakeTimer = Math.max(0, col.shakeTimer - dt);
+            if (col.boundaryCooldown > 0) col.boundaryCooldown = Math.max(0, col.boundaryCooldown - dt);
+            if (State.loadShockPenalty > 0) {
+                State.loadShockPenalty = Math.max(0, State.loadShockPenalty - CONFIG.COLLISION.SHOCK_RECOVERY_RATE * dt);
             }
 
             const comInfo = Physics.computeCargoCenterOfMass(State.cargo, State.balance);
@@ -195,6 +228,7 @@
             const route = levelData && levelData.route ? levelData.route : null;
 
             if (State.gameStatus === CONFIG.STATUS.PLAYING && route) {
+                const prevDistance = this.pathDistance;
                 const prevSpeed = this.pathSpeed;
                 const prevBalance = State.balance;
 
@@ -215,38 +249,144 @@
                 );
                 this.pathSpeed = pathVel.vx;
 
-                // Advance along route and enforce route start/end boundaries
-                this.pathDistance += this.pathSpeed * dt;
-                if (this.pathDistance <= 0) {
-                    this.pathDistance = 0;
-                    if (this.pathSpeed < 0) this.pathSpeed = 0;
-                } else if (this.pathDistance >= route.totalLength) {
-                    this.pathDistance = route.totalLength;
-                    if (this.pathSpeed > 0) this.pathSpeed = 0;
-                }
+                let nextDistance = Physics.clamp(this.pathDistance + this.pathSpeed * dt, 0, route.totalLength);
+                if (nextDistance <= 0 && this.pathSpeed < 0) this.pathSpeed = 0;
+                if (nextDistance >= route.totalLength && this.pathSpeed > 0) this.pathSpeed = 0;
 
-                // Subtle lateral adjustment strictly inside visible path boundaries
+                // Sample preliminary route tangent for screen-consistent Up/Down lane steering
+                const preSample = Path.sampleAtDistance(route, nextDistance);
+                const verticalSign = preSample.normalY >= 0 ? 1 : -1;
+
                 if (Math.abs(inputAxis.y) > 0.05) {
-                    this.lateralOffset = Physics.clamp(
-                        this.lateralOffset + inputAxis.y * 42 * dt,
-                        -MAX_LATERAL_OFFSET,
-                        MAX_LATERAL_OFFSET
-                    );
+                    const rawLateral = this.lateralOffset + inputAxis.y * verticalSign * 58 * dt;
+                    const boundaryCheck = Collision.checkPathBoundary(rawLateral, MAX_LATERAL_OFFSET);
+                    this.lateralOffset = boundaryCheck.clampedOffset;
+
+                    if (boundaryCheck.hit && col.boundaryCooldown <= 0) {
+                        col.totalCount += 1;
+                        col.lastType = 'path_boundary';
+                        col.lastMessage = 'PATH BOUNDARY CONTACT';
+                        col.lastHitX = preSample.x + preSample.normalX * boundaryCheck.side * (MAX_LATERAL_OFFSET + 6);
+                        col.lastHitY = preSample.y + preSample.normalY * boundaryCheck.side * (MAX_LATERAL_OFFSET + 6);
+                        col.boundaryCooldown = CONFIG.COLLISION.BOUNDARY_COOLDOWN;
+                        col.flashTimer = 0.24;
+                        State.plumbBobAngularVelocity += boundaryCheck.side * 16;
+                    }
                 } else {
-                    // Gentle centering inside the path corridor
-                    this.lateralOffset = Physics.lerp(this.lateralOffset, 0, Physics.clamp(dt * 2.2, 0, 1));
+                    // Gentle centering inside the path corridor when no vertical input
+                    this.lateralOffset = Physics.lerp(this.lateralOffset, 0, Physics.clamp(dt * 1.6, 0, 1));
                 }
 
-                // Sample exact position, tangent, slope, curvature & roughness along switchback
-                const sample = Path.sampleAtDistance(route, this.pathDistance);
+                // Prevent player from crossing blocked path sections
+                const blockCheck = Collision.checkBlockedPathSections(
+                    prevDistance,
+                    nextDistance,
+                    this.lateralOffset,
+                    levelData.blockedSections
+                );
+
+                if (blockCheck.blocked) {
+                    nextDistance = Physics.clamp(blockCheck.clampedDistance, 0, route.totalLength);
+                    this.pathSpeed *= -0.25;
+
+                    if (blockCheck.nudgeLateral !== 0) {
+                        this.lateralOffset = Physics.clamp(
+                            this.lateralOffset + blockCheck.nudgeLateral * 34 * dt,
+                            -MAX_LATERAL_OFFSET,
+                            MAX_LATERAL_OFFSET
+                        );
+                    }
+
+                    if (col.boundaryCooldown <= 0 && blockCheck.section) {
+                        col.totalCount += 1;
+                        col.lastType = 'blocked_section';
+                        col.lastMessage = (blockCheck.section.label || 'PATH BLOCKED').toUpperCase() + ' \u2014 STEER AROUND';
+                        col.lastHitX = blockCheck.section.cx;
+                        col.lastHitY = blockCheck.section.cy;
+                        col.boundaryCooldown = 0.7;
+                        col.flashTimer = 0.34;
+                        col.shakeTimer = 0.16;
+                        if (Tidepool.Audio && typeof Tidepool.Audio.playCollision === 'function') {
+                            Tidepool.Audio.playCollision();
+                        }
+                    }
+                }
+
+                this.pathDistance = nextDistance;
+                let sample = Path.sampleAtDistance(route, this.pathDistance);
+
                 this.x = sample.x + sample.normalX * this.lateralOffset;
                 this.y = sample.y + sample.normalY * this.lateralOffset;
-                this.vx = sample.tangentX * this.pathSpeed;
-                this.vy = sample.tangentY * this.pathSpeed;
-
                 if (Math.abs(sample.tangentX) > 0.16) {
                     this.facing = sample.tangentX >= 0 ? 1 : -1;
                 }
+
+                // Sync sprite positions so hitbox collision checks use actual world sprite coordinates
+                StateActions.syncPlayerPosition(this.x, this.y);
+                this.syncSprites(0);
+
+                // Sprite-based bounding-box collision checks for Player, Rig, and Cargo vs Obstacles
+                const obsHit = Collision.detectObstacleCollisions({
+                    playerSprite: characterSprite,
+                    rigSprite: rigSprite,
+                    cargoSprite: cargoSprite,
+                    obstacles: levelData.obstacles,
+                    recoveryActive: col.recoveryTimer > 0,
+                    activeContactIds: col.activeContactIds
+                });
+
+                col.activeContactIds = obsHit.activeContactIds;
+
+                if (obsHit.hit) {
+                    // Smooth movement correction projected onto route tangent & normal
+                    const tangentPush = obsHit.pushX * sample.tangentX + obsHit.pushY * sample.tangentY;
+                    const normalPush = obsHit.pushX * sample.normalX + obsHit.pushY * sample.normalY;
+
+                    this.pathDistance = Physics.clamp(this.pathDistance + tangentPush * 0.85, 0, route.totalLength);
+                    this.lateralOffset = Physics.clamp(
+                        this.lateralOffset + normalPush * 0.85,
+                        -MAX_LATERAL_OFFSET,
+                        MAX_LATERAL_OFFSET
+                    );
+
+                    sample = Path.sampleAtDistance(route, this.pathDistance);
+                    this.x = sample.x + sample.normalX * this.lateralOffset;
+                    this.y = sample.y + sample.normalY * this.lateralOffset;
+
+                    if (obsHit.isNewImpact) {
+                        this.pathSpeed *= -CONFIG.COLLISION.REBOUND_DAMPING;
+
+                        col.totalCount += 1;
+                        col.lastType = obsHit.type;
+                        col.lastMessage = obsHit.message;
+                        col.lastSourceId = obsHit.sourceId;
+                        col.lastHitX = obsHit.hitX;
+                        col.lastHitY = obsHit.hitY;
+                        col.recoveryTimer = CONFIG.COLLISION.RECOVERY_DURATION;
+                        col.flashTimer = CONFIG.COLLISION.FLASH_DURATION;
+                        col.shakeTimer = 0.25;
+
+                        const shock = obsHit.type === 'cargo_obstacle'
+                            ? CONFIG.COLLISION.CARGO_IMPACT_PENALTY
+                            : CONFIG.COLLISION.IMPACT_SHOCK_PENALTY;
+                        State.loadShockPenalty = Math.min(58, State.loadShockPenalty + shock);
+
+                        const joltSign = obsHit.pushX >= 0 ? -1 : 1;
+                        State.plumbBobAngularVelocity += joltSign * 44;
+                        State.balance = Physics.clamp(
+                            State.balance + joltSign * 6.5,
+                            -CONFIG.PHYSICS.MAX_TILT_DEG,
+                            CONFIG.PHYSICS.MAX_TILT_DEG
+                        );
+
+                        if (Tidepool.Audio && typeof Tidepool.Audio.playCollision === 'function') {
+                            Tidepool.Audio.playCollision();
+                        }
+                    }
+                }
+
+                this.vx = sample.tangentX * this.pathSpeed;
+                this.vy = sample.tangentY * this.pathSpeed;
 
                 // Checkpoints along the switchback route
                 const checkpoints = route.checkpoints || [];
@@ -283,7 +423,6 @@
                     comInfo
                 );
 
-                // Gradual recovery boost when player eases or counter-steers against tilt
                 const isCounterSteering =
                     (State.balance > 4 && inputAxis.x < -0.1) ||
                     (State.balance < -4 && inputAxis.x > 0.1);
@@ -316,14 +455,29 @@
                     }
                 );
 
+                // Apply collision shock penalty cleanly to stability & warning evaluation
+                const adjBalanceStability = Physics.clamp(stabilityInfo.balanceStability - State.loadShockPenalty * 0.65, 0, 100);
+                const adjLoadStability = Physics.clamp(stabilityInfo.loadStability - State.loadShockPenalty, 0, 100);
+                const minAdj = Math.min(adjBalanceStability, adjLoadStability);
+
+                let zone = 'safe';
+                let warnIntensity = 0;
+                if (minAdj < CONFIG.PHYSICS.STABILITY_MODERATE_MIN) {
+                    zone = 'critical';
+                    warnIntensity = 1;
+                } else if (minAdj < CONFIG.PHYSICS.STABILITY_SAFE_MIN) {
+                    zone = 'moderate';
+                    warnIntensity = 0.45;
+                }
+
                 const wasUnsafe = State.unsafeTiltWarning;
-                State.balanceStability = stabilityInfo.balanceStability;
-                State.loadStability = stabilityInfo.loadStability;
-                State.balanceZone = stabilityInfo.balanceZone;
-                State.unsafeTiltWarning = stabilityInfo.unsafeTiltWarning;
+                State.balanceStability = adjBalanceStability;
+                State.loadStability = adjLoadStability;
+                State.balanceZone = zone;
+                State.unsafeTiltWarning = minAdj < CONFIG.PHYSICS.UNSAFE_WARNING_THRESHOLD;
                 State.instabilityWarning = Physics.lerp(
                     State.instabilityWarning,
-                    stabilityInfo.instabilityWarning,
+                    warnIntensity,
                     Physics.clamp(dt * 8, 0, 1)
                 );
 

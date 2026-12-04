@@ -105,7 +105,7 @@
             super(
                 Object.assign(
                     {
-                        bounds: { width: 26, height: 48, radius: 15, offsetX: 0, offsetY: -4 }
+                        bounds: { width: 20, height: 38, radius: 13, offsetX: 0, offsetY: 0 }
                     },
                     options
                 )
@@ -313,7 +313,7 @@
             super(
                 Object.assign(
                     {
-                        bounds: { width: 48, height: 52, radius: 24, offsetX: 0, offsetY: -4 }
+                        bounds: { width: 34, height: 34, radius: 17, offsetX: 0, offsetY: 2 }
                     },
                     options
                 )
@@ -618,7 +618,7 @@
             super(
                 Object.assign(
                     {
-                        bounds: { width: 22, height: 15, radius: 10, offsetX: 0, offsetY: -4 }
+                        bounds: { width: 20, height: 14, radius: 9, offsetX: 0, offsetY: -4 }
                     },
                     opts
                 )

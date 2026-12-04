@@ -124,6 +124,20 @@
             balanceZone: 'safe', // 'safe' | 'moderate' | 'critical'
             instabilityWarning: 0, // 0..1 visual warning intensity
             unsafeTiltWarning: false, // True when cargo approaches unsafe tilt condition
+            loadShockPenalty: 0, // Temporary stability penalty from collisions (decays gradually)
+            collision: {
+                totalCount: 0,
+                lastType: 'none', // 'none' | 'rock' | 'obstacle' | 'cargo_obstacle' | 'path_boundary' | 'blocked_section'
+                lastMessage: '',
+                lastSourceId: null,
+                lastHitX: 0,
+                lastHitY: 0,
+                recoveryTimer: 0,
+                flashTimer: 0,
+                shakeTimer: 0,
+                boundaryCooldown: 0,
+                activeContactIds: []
+            },
             cargo: {
                 type: 'tide_vial',
                 name: 'Tide Vial Pack',
@@ -201,6 +215,20 @@
         GameState.balanceZone = fresh.balanceZone;
         GameState.instabilityWarning = fresh.instabilityWarning;
         GameState.unsafeTiltWarning = fresh.unsafeTiltWarning;
+        GameState.loadShockPenalty = 0;
+        GameState.collision = {
+            totalCount: 0,
+            lastType: 'none',
+            lastMessage: '',
+            lastSourceId: null,
+            lastHitX: 0,
+            lastHitY: 0,
+            recoveryTimer: 0,
+            flashTimer: 0,
+            shakeTimer: 0,
+            boundaryCooldown: 0,
+            activeContactIds: []
+        };
         GameState.cargo = Object.assign({}, fresh.cargo);
         GameState.temperature = fresh.temperature;
         GameState.tideTimer = fresh.tideTimer;
