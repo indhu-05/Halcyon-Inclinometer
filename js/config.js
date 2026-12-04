@@ -10,7 +10,7 @@
 
     const CONFIG = Object.freeze({
         GAME_TITLE: 'Tidepool Eddy Inclinometer',
-        VERSION: '0.4.0-phase4',
+        VERSION: '0.5.0-phase5',
 
         STORAGE_KEY: 'tidepool_eddy_inclinometer_v1',
 
@@ -55,12 +55,15 @@
             MAX_TILT_DEG: 45         // Maximum inclinometer tilt angle (+/- degrees)
         }),
 
-        // Default player dimensions and tuning
+        // Default player & rig sprite dimensions and tuning
         PLAYER: Object.freeze({
-            RADIUS: 22,
+            RADIUS: 24,
             START_X: 180,
             START_Y: 360,
-            MASS: 1.0
+            MASS: 1.0,
+            SPRITE_SCALE: 1.0,
+            HITBOX_WIDTH: 78,
+            HITBOX_HEIGHT: 62
         }),
 
         // Environmental & inclinometer thresholds

@@ -1,0 +1,637 @@
+/**
+ * sprites.js
+ * Reusable 2D illustrated sprite classes for Tidepool Eddy Inclinometer:
+ *   - BaseSprite
+ *   - PlayerCharacterSprite (Eddy, the coastal surveyor)
+ *   - InclinometerRigSprite (frame, measuring scale, pivot, and buoyant skids)
+ *   - PlumbBobSprite (hanging cord & brass plumb-bob pointer)
+ *   - CargoSprite (strapped specimen crate & sea-glass tide canister)
+ *
+ * Prepared with position, rotation, scale, facing, velocity, and hitbox
+ * properties for Phase 06 movement, balancing physics, and collision detection.
+ */
+(function (global) {
+    'use strict';
+
+    const Tidepool = (global.Tidepool = global.Tidepool || {});
+    const { CONFIG } = Tidepool;
+
+    const OUTLINE_COLOR = '#1d343d';
+
+    /**
+     * Shared base class for all illustrated 2D sprites.
+     */
+    class BaseSprite {
+        constructor(options) {
+            const opts = options || {};
+            this.x = typeof opts.x === 'number' ? opts.x : 0;
+            this.y = typeof opts.y === 'number' ? opts.y : 0;
+            this.vx = typeof opts.vx === 'number' ? opts.vx : 0;
+            this.vy = typeof opts.vy === 'number' ? opts.vy : 0;
+            this.scale = typeof opts.scale === 'number' ? opts.scale : 1;
+            this.rotation = typeof opts.rotation === 'number' ? opts.rotation : 0;
+            this.facing = opts.facing === -1 ? -1 : 1;
+            this.visible = opts.visible !== false;
+            this.alpha = typeof opts.alpha === 'number' ? opts.alpha : 1;
+            this.idleTime = typeof opts.idleTime === 'number' ? opts.idleTime : 0;
+            this.bounds = Object.assign(
+                { width: 32, height: 32, radius: 16, offsetX: 0, offsetY: 0 },
+                opts.bounds || {}
+            );
+        }
+
+        setPosition(x, y) {
+            this.x = x;
+            this.y = y;
+        }
+
+        setScale(scale) {
+            this.scale = Math.max(0.1, scale);
+        }
+
+        setRotation(radians) {
+            this.rotation = radians;
+        }
+
+        /**
+         * Returns world-space bounds for future Phase 06 collision detection.
+         * @returns {{ x: number, y: number, width: number, height: number, radius: number }}
+         */
+        getHitbox() {
+            const w = this.bounds.width * this.scale;
+            const h = this.bounds.height * this.scale;
+            const cx = this.x + this.bounds.offsetX * this.scale * this.facing;
+            const cy = this.y + this.bounds.offsetY * this.scale;
+            return {
+                x: cx - w / 2,
+                y: cy - h / 2,
+                width: w,
+                height: h,
+                radius: this.bounds.radius * this.scale
+            };
+        }
+
+        /**
+         * Applies shared position, facing flip, uniform scale, rotation, and alpha.
+         * @param {CanvasRenderingContext2D} ctx
+         * @param {Function} drawFn
+         */
+        withTransform(ctx, drawFn) {
+            if (!this.visible || this.alpha <= 0.005) return;
+            ctx.save();
+            ctx.globalAlpha *= this.alpha;
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.rotation);
+            ctx.scale(this.scale * this.facing, this.scale);
+            drawFn.call(this, ctx);
+            ctx.restore();
+        }
+
+        update(dt) {
+            this.idleTime += dt;
+        }
+
+        render(_ctx) {
+            // Implemented by subclasses
+        }
+    }
+
+    /**
+     * Eddy: friendly 2D coastal surveyor character with expedition slicker,
+     * brass tidepool goggles, breathing idle motion, and periodic eye blink.
+     */
+    class PlayerCharacterSprite extends BaseSprite {
+        constructor(options) {
+            super(
+                Object.assign(
+                    {
+                        bounds: { width: 26, height: 48, radius: 15, offsetX: 0, offsetY: -4 }
+                    },
+                    options
+                )
+            );
+            this.blinkTimer = 2.4;
+            this.isBlinking = false;
+            this.armReach = 18;
+        }
+
+        update(dt) {
+            super.update(dt);
+            this.blinkTimer -= dt;
+            if (this.blinkTimer <= 0) {
+                if (this.isBlinking) {
+                    this.isBlinking = false;
+                    this.blinkTimer = 2.6 + (Math.sin(this.idleTime * 1.7) + 1) * 0.9;
+                } else {
+                    this.isBlinking = true;
+                    this.blinkTimer = 0.13;
+                }
+            }
+        }
+
+        render(ctx) {
+            const { PALETTE } = CONFIG;
+            const breath = Math.sin(this.idleTime * 2.4) * 1.3;
+            const headBob = Math.sin(this.idleTime * 2.4 - 0.5) * 0.9;
+
+            this.withTransform(ctx, function (c) {
+                c.lineJoin = 'round';
+                c.lineCap = 'round';
+
+                // Soft path contact shadow beneath Eddy
+                c.fillStyle = 'rgba(8, 28, 38, 0.28)';
+                c.beginPath();
+                c.ellipse(0, 20, 14, 4.5, 0, 0, Math.PI * 2);
+                c.fill();
+
+                // Coastal boots
+                c.fillStyle = '#2c4147';
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 1.6;
+                c.beginPath();
+                c.ellipse(-4.5, 17.5, 4.8, 3.2, 0, 0, Math.PI * 2);
+                c.ellipse(4.5, 17.5, 4.8, 3.2, 0, 0, Math.PI * 2);
+                c.fill();
+                c.stroke();
+
+                // Sea-green expedition trousers
+                c.fillStyle = '#2d6d71';
+                c.fillRect(-7, 9, 5.5, 8);
+                c.fillRect(1.5, 9, 5.5, 8);
+                c.strokeRect(-7, 9, 5.5, 8);
+                c.strokeRect(1.5, 9, 5.5, 8);
+
+                // Warm amber-sand coastal slicker coat
+                c.fillStyle = '#e4a74e';
+                c.beginPath();
+                c.moveTo(-9, -6 + breath);
+                c.lineTo(9, -6 + breath);
+                c.lineTo(11, 11 + breath * 0.5);
+                c.quadraticCurveTo(0, 13.5 + breath * 0.5, -11, 11 + breath * 0.5);
+                c.closePath();
+                c.fill();
+                c.stroke();
+
+                // Sea-green scarf / collar accent
+                c.fillStyle = PALETTE.KELP;
+                c.beginPath();
+                c.ellipse(0, -6.5 + breath, 7.5, 3, 0, 0, Math.PI * 2);
+                c.fill();
+                c.stroke();
+
+                // Brass coat buttons
+                c.fillStyle = PALETTE.BRASS;
+                c.beginPath();
+                c.arc(2.5, 0 + breath * 0.8, 1.4, 0, Math.PI * 2);
+                c.arc(2.5, 5.5 + breath * 0.6, 1.4, 0, Math.PI * 2);
+                c.fill();
+
+                // Head
+                c.save();
+                c.translate(0, -14 + headBob);
+
+                c.fillStyle = '#f6d2b5';
+                c.beginPath();
+                c.arc(0, 0, 8.8, 0, Math.PI * 2);
+                c.fill();
+                c.stroke();
+
+                // Rosy coastal cheek
+                c.fillStyle = 'rgba(217, 123, 98, 0.36)';
+                c.beginPath();
+                c.ellipse(4.5, 2.2, 2.3, 1.5, 0, 0, Math.PI * 2);
+                c.fill();
+
+                // Expressive eye (blinks periodically)
+                if (this.isBlinking) {
+                    c.strokeStyle = OUTLINE_COLOR;
+                    c.lineWidth = 1.6;
+                    c.beginPath();
+                    c.moveTo(2.4, -0.8);
+                    c.lineTo(5.6, -0.8);
+                    c.stroke();
+                } else {
+                    c.fillStyle = OUTLINE_COLOR;
+                    c.beginPath();
+                    c.arc(4.0, -1.0, 1.5, 0, Math.PI * 2);
+                    c.fill();
+                    c.fillStyle = '#ffffff';
+                    c.beginPath();
+                    c.arc(4.5, -1.5, 0.55, 0, Math.PI * 2);
+                    c.fill();
+                }
+
+                // Friendly smile
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 1.3;
+                c.beginPath();
+                c.arc(2.8, 2.4, 2.4, 0.15, Math.PI * 0.72);
+                c.stroke();
+
+                // Coastal explorer cap with brass goggle trim
+                c.fillStyle = '#2d7a7f';
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 1.6;
+                c.beginPath();
+                c.arc(-0.5, -3.5, 9.2, Math.PI, 0);
+                c.lineTo(11, -3.5);
+                c.quadraticCurveTo(10, -1.2, -9.8, -2.5);
+                c.closePath();
+                c.fill();
+                c.stroke();
+
+                // Brass goggle perched on cap brim
+                c.fillStyle = PALETTE.BRASS;
+                c.beginPath();
+                c.arc(4.2, -5.8, 2.7, 0, Math.PI * 2);
+                c.fill();
+                c.stroke();
+                c.fillStyle = '#aee7ef';
+                c.beginPath();
+                c.arc(4.2, -5.8, 1.4, 0, Math.PI * 2);
+                c.fill();
+
+                c.restore();
+
+                // Guiding arm reaching forward toward the inclinometer rig handle
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 5.2;
+                c.beginPath();
+                c.moveTo(4, -2 + breath);
+                c.quadraticCurveTo(10, 1 + breath * 0.6, this.armReach, -1.5);
+                c.stroke();
+
+                c.strokeStyle = '#e4a74e';
+                c.lineWidth = 3.0;
+                c.beginPath();
+                c.moveTo(4, -2 + breath);
+                c.quadraticCurveTo(10, 1 + breath * 0.6, this.armReach, -1.5);
+                c.stroke();
+
+                // Hand gripping handle
+                c.fillStyle = '#f6d2b5';
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 1.4;
+                c.beginPath();
+                c.arc(this.armReach, -1.5, 2.8, 0, Math.PI * 2);
+                c.fill();
+                c.stroke();
+            });
+        }
+    }
+
+    /**
+     * Inclinometer Rig: coastal driftwood & brass arched surveyor frame
+     * featuring twin buoyant skids, push-handle, curved degree measuring scale,
+     * and an upper brass pivot pin for the hanging plumb-bob.
+     */
+    class InclinometerRigSprite extends BaseSprite {
+        constructor(options) {
+            super(
+                Object.assign(
+                    {
+                        bounds: { width: 48, height: 52, radius: 24, offsetX: 0, offsetY: -4 }
+                    },
+                    options
+                )
+            );
+            // Local coordinates relative to rig center
+            this.pivotOffset = { x: 0, y: -27 };
+            this.cargoDeckOffset = { x: 0, y: 9 };
+            this.handleOffset = { x: -20, y: -1.5 };
+            this.scaleRadius = 15;
+        }
+
+        /**
+         * Returns the world-space position of the rig's top pivot pin,
+         * accounting for rig position, scale, facing, and rotation.
+         * @returns {{ x: number, y: number }}
+         */
+        getPivotWorldPosition() {
+            const cos = Math.cos(this.rotation);
+            const sin = Math.sin(this.rotation);
+            const lx = this.pivotOffset.x * this.scale * this.facing;
+            const ly = this.pivotOffset.y * this.scale;
+            return {
+                x: this.x + lx * cos - ly * sin,
+                y: this.y + lx * sin + ly * cos
+            };
+        }
+
+        /**
+         * Returns the world-space position of the cargo mounting deck.
+         * @returns {{ x: number, y: number }}
+         */
+        getCargoDeckWorldPosition() {
+            const cos = Math.cos(this.rotation);
+            const sin = Math.sin(this.rotation);
+            const lx = this.cargoDeckOffset.x * this.scale * this.facing;
+            const ly = this.cargoDeckOffset.y * this.scale;
+            return {
+                x: this.x + lx * cos - ly * sin,
+                y: this.y + lx * sin + ly * cos
+            };
+        }
+
+        render(ctx) {
+            const { PALETTE } = CONFIG;
+
+            this.withTransform(ctx, function (c) {
+                c.lineJoin = 'round';
+                c.lineCap = 'round';
+
+                // Soft contact shadow under rig skids
+                c.fillStyle = 'rgba(8, 28, 38, 0.28)';
+                c.beginPath();
+                c.ellipse(0, 20.5, 25, 5, 0, 0, Math.PI * 2);
+                c.fill();
+
+                // Push-handle connecting back toward Eddy
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 4.2;
+                c.beginPath();
+                c.moveTo(-14, 1);
+                c.lineTo(this.handleOffset.x, this.handleOffset.y);
+                c.stroke();
+
+                c.strokeStyle = PALETTE.BRASS;
+                c.lineWidth = 2.0;
+                c.beginPath();
+                c.moveTo(-14, 1);
+                c.lineTo(this.handleOffset.x, this.handleOffset.y);
+                c.stroke();
+
+                // Twin buoyant coastal skids / pontoons
+                c.fillStyle = '#38575c';
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 1.6;
+                c.beginPath();
+                c.moveTo(-22, 16);
+                c.lineTo(21, 16);
+                c.quadraticCurveTo(25, 16, 23, 19);
+                c.lineTo(-21, 19);
+                c.quadraticCurveTo(-24, 19, -22, 16);
+                c.closePath();
+                c.fill();
+                c.stroke();
+
+                // Brass skid front cap
+                c.fillStyle = PALETTE.BRASS;
+                c.beginPath();
+                c.arc(21, 17.5, 2.2, 0, Math.PI * 2);
+                c.fill();
+
+                // Wooden lower cargo deck beam
+                c.fillStyle = '#9c6e44';
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 1.6;
+                c.beginPath();
+                c.rect(-17, 10, 34, 6);
+                c.fill();
+                c.stroke();
+
+                // Arched brass & driftwood inclinometer A-frame
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 5.4;
+                c.beginPath();
+                c.moveTo(-15, 10);
+                c.lineTo(0, this.pivotOffset.y);
+                c.lineTo(15, 10);
+                c.stroke();
+
+                c.strokeStyle = PALETTE.BRASS;
+                c.lineWidth = 2.8;
+                c.beginPath();
+                c.moveTo(-15, 10);
+                c.lineTo(0, this.pivotOffset.y);
+                c.lineTo(15, 10);
+                c.stroke();
+
+                // Curved ivory measuring scale arc inside the upper arch
+                const r = this.scaleRadius;
+                const startA = Math.PI * 0.5 - 0.72;
+                const endA = Math.PI * 0.5 + 0.72;
+
+                c.save();
+                c.translate(0, this.pivotOffset.y);
+
+                // Cream dial backing band
+                c.strokeStyle = '#f5eedc';
+                c.lineWidth = 7;
+                c.beginPath();
+                c.arc(0, 0, r, startA, endA);
+                c.stroke();
+
+                // Dial outer rim
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 1.2;
+                c.beginPath();
+                c.arc(0, 0, r + 3.5, startA, endA);
+                c.stroke();
+
+                // Safe center green zone on scale (-15°..+15°)
+                c.strokeStyle = '#3b9a89';
+                c.lineWidth = 2.4;
+                c.beginPath();
+                c.arc(0, 0, r, Math.PI * 0.5 - 0.25, Math.PI * 0.5 + 0.25);
+                c.stroke();
+
+                // Degree tick marks along scale
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 1.1;
+                for (let t = -3; t <= 3; t++) {
+                    const a = Math.PI * 0.5 + t * 0.21;
+                    const inner = t === 0 ? r - 4.2 : r - 2.6;
+                    const outer = r + 3.2;
+                    c.beginPath();
+                    c.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+                    c.lineTo(Math.cos(a) * outer, Math.sin(a) * outer);
+                    c.stroke();
+                }
+
+                // Top brass pivot pin housing
+                c.fillStyle = PALETTE.BRASS;
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 1.6;
+                c.beginPath();
+                c.arc(0, 0, 4.2, 0, Math.PI * 2);
+                c.fill();
+                c.stroke();
+
+                c.fillStyle = PALETTE.FOAM;
+                c.beginPath();
+                c.arc(-0.8, -0.8, 1.3, 0, Math.PI * 2);
+                c.fill();
+
+                c.restore();
+            });
+        }
+    }
+
+    /**
+     * Hanging Plumb-Bob: suspended from the rig's top pivot pin,
+     * swinging gently during idle and prepared for Phase 06 pendulum physics.
+     */
+    class PlumbBobSprite extends BaseSprite {
+        constructor(options) {
+            const opts = options || {};
+            super(
+                Object.assign(
+                    {
+                        bounds: { width: 12, height: 24, radius: 6, offsetX: 0, offsetY: 16 }
+                    },
+                    opts
+                )
+            );
+            this.length = typeof opts.length === 'number' ? opts.length : 13;
+            this.swingAngle = 0; // Radians relative to vertical down
+            this.angularVelocity = 0;
+        }
+
+        update(dt, rigRotationRad) {
+            super.update(dt);
+            // Gentle micro-sway around vertical during idle/preview (no full balancing physics yet)
+            const idleMicroSway = Math.sin(this.idleTime * 2.1) * 0.035;
+            const rigComp = typeof rigRotationRad === 'number' ? -rigRotationRad * 0.15 : 0;
+            this.swingAngle = idleMicroSway + rigComp;
+            this.rotation = this.swingAngle;
+        }
+
+        render(ctx) {
+            const { PALETTE } = CONFIG;
+
+            this.withTransform(ctx, function (c) {
+                c.lineJoin = 'round';
+                c.lineCap = 'round';
+
+                // Taut brass suspension cord
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 1.6;
+                c.beginPath();
+                c.moveTo(0, 2);
+                c.lineTo(0, this.length);
+                c.stroke();
+
+                // Teardrop brass plumb-bob body + coral-red pointer tip
+                c.fillStyle = PALETTE.BRASS;
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 1.4;
+                c.beginPath();
+                c.moveTo(0, this.length - 2);
+                c.lineTo(4.2, this.length + 2.2);
+                c.lineTo(0, this.length + 7.5);
+                c.lineTo(-4.2, this.length + 2.2);
+                c.closePath();
+                c.fill();
+                c.stroke();
+
+                // Coral pointer tip for crisp readability against ivory scale
+                c.fillStyle = PALETTE.CORAL_ACCENT;
+                c.beginPath();
+                c.moveTo(-2.2, this.length + 4.4);
+                c.lineTo(2.2, this.length + 4.4);
+                c.lineTo(0, this.length + 8.2);
+                c.closePath();
+                c.fill();
+
+                // Pivot ring accent
+                c.fillStyle = PALETTE.FOAM;
+                c.beginPath();
+                c.arc(0, 0, 1.5, 0, Math.PI * 2);
+                c.fill();
+            });
+        }
+    }
+
+    /**
+     * Cargo Load: coastal specimen crate and glowing sea-glass tide canister
+     * strapped securely onto the inclinometer rig deck.
+     */
+    class CargoSprite extends BaseSprite {
+        constructor(options) {
+            const opts = options || {};
+            super(
+                Object.assign(
+                    {
+                        bounds: { width: 22, height: 15, radius: 10, offsetX: 0, offsetY: -4 }
+                    },
+                    opts
+                )
+            );
+            this.loadType = opts.loadType || 'specimen_crate';
+            this.mass = typeof opts.mass === 'number' ? opts.mass : 1.0;
+            this.tiltShift = 0;
+            this.stability = 1.0;
+        }
+
+        update(dt, rigRotationRad) {
+            super.update(dt);
+            // Subtle load shift response ready for Phase 06 balancing mechanics
+            this.tiltShift = typeof rigRotationRad === 'number' ? Math.sin(rigRotationRad) * 1.6 : 0;
+        }
+
+        render(ctx) {
+            const { PALETTE } = CONFIG;
+
+            this.withTransform(ctx, function (c) {
+                c.lineJoin = 'round';
+                c.lineCap = 'round';
+                c.translate(this.tiltShift, 0);
+
+                // Warm cedar specimen crate
+                c.fillStyle = '#c88d55';
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 1.5;
+                c.beginPath();
+                c.rect(-10, -8, 20, 10);
+                c.fill();
+                c.stroke();
+
+                // Crate plank slat & brass corner trim
+                c.strokeStyle = '#925d30';
+                c.lineWidth = 1.1;
+                c.beginPath();
+                c.moveTo(-9, -3);
+                c.lineTo(9, -3);
+                c.stroke();
+
+                c.fillStyle = PALETTE.BRASS;
+                c.fillRect(-10, -8, 3, 3);
+                c.fillRect(7, -8, 3, 3);
+
+                // Strapped sea-glass tide canister resting atop crate
+                c.fillStyle = '#6fe3d6';
+                c.strokeStyle = OUTLINE_COLOR;
+                c.lineWidth = 1.3;
+                c.beginPath();
+                c.ellipse(0, -10.5, 5.5, 3.2, 0, 0, Math.PI * 2);
+                c.fill();
+                c.stroke();
+
+                // Canister specular glint
+                c.fillStyle = 'rgba(255, 255, 255, 0.72)';
+                c.beginPath();
+                c.ellipse(-1.5, -11.4, 2.0, 0.9, -0.2, 0, Math.PI * 2);
+                c.fill();
+
+                // Leather tie-down strap securing cargo to rig deck
+                c.strokeStyle = '#5c3c24';
+                c.lineWidth = 1.8;
+                c.beginPath();
+                c.moveTo(-4, 2);
+                c.lineTo(-4, -8);
+                c.moveTo(4, 2);
+                c.lineTo(4, -8);
+                c.stroke();
+            });
+        }
+    }
+
+    Tidepool.Sprites = {
+        BaseSprite,
+        PlayerCharacterSprite,
+        InclinometerRigSprite,
+        PlumbBobSprite,
+        CargoSprite
+    };
+})(window);
