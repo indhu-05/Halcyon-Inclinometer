@@ -10,7 +10,7 @@
 
     const CONFIG = Object.freeze({
         GAME_TITLE: 'Tidepool Eddy Inclinometer',
-        VERSION: '0.6.0-phase6',
+        VERSION: '0.7.0-phase7',
 
         STORAGE_KEY: 'tidepool_eddy_inclinometer_v1',
 
@@ -64,7 +64,94 @@
 
             // Balance stability thresholds
             STABILITY_SAFE_MIN: 60,    // >= 60% -> Green (safe)
-            STABILITY_MODERATE_MIN: 25 // 25..59% -> Yellow (moderate), < 25% -> Red (critical)
+            STABILITY_MODERATE_MIN: 25,// 25..59% -> Yellow (moderate), < 25% -> Red (critical)
+            UNSAFE_WARNING_THRESHOLD: 36, // Trigger unsafe tilt warning below 36%
+
+            // Cargo & rig mass coupling
+            RIG_BASE_MASS_KG: 14.0,
+            CARGO_BIAS_GAIN: 3.6,
+            CARGO_MOMENT_GAIN: 0.42
+        }),
+
+        // Seven coastal cargo load types with distinct weight & CoM profiles
+        CARGO_TYPES: Object.freeze({
+            tide_vial: Object.freeze({
+                id: 'tide_vial',
+                name: 'Tide Vial Pack',
+                weightKg: 6.0,
+                centerOffsetX: 0.0,
+                centerOffsetY: 0.35,
+                sensitivity: 0.85,
+                bodyColor: '#c88d55',
+                accentColor: '#6fe3d6',
+                shape: 'crate'
+            }),
+            shell_crate: Object.freeze({
+                id: 'shell_crate',
+                name: 'Shell Specimen Box',
+                weightKg: 9.5,
+                centerOffsetX: 1.4,
+                centerOffsetY: 0.48,
+                sensitivity: 1.0,
+                bodyColor: '#b97e4c',
+                accentColor: '#f4ead7',
+                shape: 'crate'
+            }),
+            kelp_sample: Object.freeze({
+                id: 'kelp_sample',
+                name: 'Kelp Press Tank',
+                weightKg: 12.5,
+                centerOffsetX: -1.8,
+                centerOffsetY: 0.62,
+                sensitivity: 1.12,
+                bodyColor: '#3a867c',
+                accentColor: '#8be0c8',
+                shape: 'tank'
+            }),
+            thermal_core: Object.freeze({
+                id: 'thermal_core',
+                name: 'Thermal Vent Core',
+                weightKg: 15.5,
+                centerOffsetX: 2.2,
+                centerOffsetY: 0.72,
+                sensitivity: 1.24,
+                bodyColor: '#9c5c44',
+                accentColor: '#f2a65a',
+                shape: 'core'
+            }),
+            basalt_core: Object.freeze({
+                id: 'basalt_core',
+                name: 'Basalt Core Drum',
+                weightKg: 19.0,
+                centerOffsetX: -2.4,
+                centerOffsetY: 0.82,
+                sensitivity: 1.34,
+                bodyColor: '#56696b',
+                accentColor: '#d4a34a',
+                shape: 'core'
+            }),
+            sonar_buoy: Object.freeze({
+                id: 'sonar_buoy',
+                name: 'Deep Sonar Buoy',
+                weightKg: 22.5,
+                centerOffsetX: 2.8,
+                centerOffsetY: 0.92,
+                sensitivity: 1.45,
+                bodyColor: '#c28f3d',
+                accentColor: '#86e3ec',
+                shape: 'beacon'
+            }),
+            abyssal_bell: Object.freeze({
+                id: 'abyssal_bell',
+                name: 'Abyssal Bell Rig',
+                weightKg: 26.0,
+                centerOffsetX: -3.0,
+                centerOffsetY: 1.02,
+                sensitivity: 1.56,
+                bodyColor: '#3d5866',
+                accentColor: '#e07a5f',
+                shape: 'bell'
+            })
         }),
 
         // Default player & rig sprite dimensions and tuning

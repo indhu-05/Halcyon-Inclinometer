@@ -1,8 +1,8 @@
 /**
  * hud.js
  * Coastal-themed Heads-Up Display renderer for Tidepool Eddy Inclinometer.
- * Reads centralized GameState to display score, level, balance, temperature,
- * tide timer, status, and smoothly animated state transition overlays.
+ * Displays score, level, color-coded balance meter & tilt angle, cargo weight &
+ * load stability meter, water temperature, tide timer, status, and unsafe tilt warnings.
  */
 (function (global) {
     'use strict';
@@ -45,11 +45,13 @@
      * @param {number} y
      * @param {number} w
      * @param {number} h
+     * @param {string} [strokeOverride]
+     * @param {number} [lineWidth=1.5]
      */
-    function drawPanel(ctx, x, y, w, h) {
+    function drawPanel(ctx, x, y, w, h, strokeOverride, lineWidth) {
         ctx.fillStyle = CONFIG.PALETTE.HUD_BG;
-        ctx.strokeStyle = CONFIG.PALETTE.HUD_BORDER;
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = strokeOverride || CONFIG.PALETTE.HUD_BORDER;
+        ctx.lineWidth = typeof lineWidth === 'number' ? lineWidth : 1.5;
         traceRoundedRect(ctx, x, y, w, h, 10);
         ctx.fill();
         ctx.stroke();
@@ -68,7 +70,7 @@
     }
 
     /**
-     * Returns HUD indicator color for the current balance stability zone.
+     * Returns HUD indicator color for a stability percentage or zone.
      * @param {string} zone - 'safe' | 'moderate' | 'critical'
      * @returns {string}
      */
@@ -76,6 +78,51 @@
         if (zone === 'critical') return '#eb5e55';
         if (zone === 'moderate') return '#f2c14e';
         return '#4cd98a';
+    }
+
+    /**
+     * Resolves status zone ('safe' | 'moderate' | 'critical') from a 0..100 value.
+     * @param {number} pct
+     * @returns {string}
+     */
+    function getZoneFromPercent(pct) {
+        if (pct < CONFIG.PHYSICS.STABILITY_MODERATE_MIN) return 'critical';
+        if (pct < CONFIG.PHYSICS.STABILITY_SAFE_MIN) return 'moderate';
+        return 'safe';
+    }
+
+    /**
+     * Draws a clean horizontal green/yellow/red stability progress bar with zone ticks.
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {number} barX
+     * @param {number} barY
+     * @param {number} barW
+     * @param {number} barH
+     * @param {number} pct
+     * @param {string} color
+     */
+    function drawStabilityBar(ctx, barX, barY, barW, barH, pct, color) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        traceRoundedRect(ctx, barX, barY, barW, barH, 4.5);
+        ctx.fill();
+
+        if (pct > 0) {
+            const fillW = Math.max(barH, (barW * pct) / 100);
+            ctx.fillStyle = color;
+            traceRoundedRect(ctx, barX, barY, Math.min(barW, fillW), barH, 4.5);
+            ctx.fill();
+        }
+
+        ctx.strokeStyle = 'rgba(13, 40, 54, 0.65)';
+        ctx.lineWidth = 1.4;
+        const critX = barX + barW * 0.25;
+        const safeX = barX + barW * 0.6;
+        ctx.beginPath();
+        ctx.moveTo(critX, barY + 1);
+        ctx.lineTo(critX, barY + barH - 1);
+        ctx.moveTo(safeX, barY + 1);
+        ctx.lineTo(safeX, barY + barH - 1);
+        ctx.stroke();
     }
 
     /**
@@ -89,17 +136,13 @@
     function renderBalanceGauge(ctx, x, y, w, h) {
         const isCritical = State.balanceZone === 'critical';
         const isModerate = State.balanceZone === 'moderate';
-
-        ctx.fillStyle = CONFIG.PALETTE.HUD_BG;
-        ctx.strokeStyle = isCritical
+        const border = isCritical
             ? 'rgba(235, 94, 85, 0.85)'
             : isModerate
                 ? 'rgba(242, 193, 78, 0.65)'
                 : CONFIG.PALETTE.HUD_BORDER;
-        ctx.lineWidth = isCritical ? 2 : 1.5;
-        traceRoundedRect(ctx, x, y, w, h, 10);
-        ctx.fill();
-        ctx.stroke();
+
+        drawPanel(ctx, x, y, w, h, border, isCritical ? 2 : 1.5);
 
         const { PALETTE } = CONFIG;
         const stability = Math.max(0, Math.min(100, Math.round(State.balanceStability)));
@@ -112,43 +155,101 @@
 
         ctx.fillStyle = zoneColor;
         ctx.font = '700 12px "Segoe UI", sans-serif';
-        ctx.fillText(stability + '%', x + 72, y + 18);
+        ctx.fillText(stability + '%', x + 70, y + 18);
 
         const formattedTilt = (State.balance >= 0 ? '+' : '') + State.balance.toFixed(1) + '\u00B0';
         ctx.fillStyle = PALETTE.TEXT_LIGHT;
-        ctx.font = '700 14px "Segoe UI", sans-serif';
+        ctx.font = '700 13px "Segoe UI", sans-serif';
         ctx.textAlign = 'right';
         ctx.fillText('TILT ' + formattedTilt, x + w - 12, y + 19);
 
-        // Balance stability bar track
-        const barX = x + 12;
-        const barY = y + 31;
-        const barW = w - 24;
-        const barH = 9;
+        drawStabilityBar(ctx, x + 12, y + 31, w - 24, 9, stability, zoneColor);
+    }
 
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-        traceRoundedRect(ctx, barX, barY, barW, barH, 4.5);
+    /**
+     * Renders the cargo weight indicator, load stability percentage, and status indicator.
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {number} x
+     * @param {number} y
+     * @param {number} w
+     * @param {number} h
+     */
+    function renderCargoGauge(ctx, x, y, w, h) {
+        const { PALETTE } = CONFIG;
+        const loadPct = Math.max(0, Math.min(100, Math.round(State.loadStability)));
+        const loadZone = getZoneFromPercent(loadPct);
+        const loadColor = getStabilityColor(loadZone);
+        const isUnsafe = State.unsafeTiltWarning;
+
+        const border = loadZone === 'critical' || isUnsafe
+            ? 'rgba(235, 94, 85, 0.85)'
+            : loadZone === 'moderate'
+                ? 'rgba(242, 193, 78, 0.65)'
+                : PALETTE.HUD_BORDER;
+
+        drawPanel(ctx, x, y, w, h, border, isUnsafe ? 2 : 1.5);
+
+        // Status dot
+        ctx.fillStyle = loadColor;
+        ctx.beginPath();
+        ctx.arc(x + 16, y + 14, 4, 0, Math.PI * 2);
         ctx.fill();
 
-        // Colored stability fill bar
-        const fillW = Math.max(barH, (barW * stability) / 100);
-        if (stability > 0) {
-            ctx.fillStyle = zoneColor;
-            traceRoundedRect(ctx, barX, barY, Math.min(barW, fillW), barH, 4.5);
-            ctx.fill();
-        }
+        const weightText = State.cargo.weightKg.toFixed(1) + ' kg';
+        ctx.fillStyle = PALETTE.TEXT_MUTED;
+        ctx.font = '600 11px "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('CARGO', x + 25, y + 18);
 
-        // Threshold tick markers at 25% (critical) and 60% (safe)
-        ctx.strokeStyle = 'rgba(13, 40, 54, 0.65)';
+        ctx.fillStyle = PALETTE.SAND_LIGHT;
+        ctx.font = '700 13px "Segoe UI", sans-serif';
+        ctx.fillText(weightText, x + 70, y + 18);
+
+        ctx.fillStyle = loadColor;
+        ctx.font = '700 12px "Segoe UI", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('LOAD ' + loadPct + '%', x + w - 12, y + 18);
+
+        drawStabilityBar(ctx, x + 12, y + 31, w - 24, 9, loadPct, loadColor);
+    }
+
+    /**
+     * Renders a minimal warning pill below the HUD bar when cargo approaches unsafe tilt.
+     * @param {CanvasRenderingContext2D} ctx
+     */
+    function renderUnsafeWarningBanner(ctx) {
+        if (State.gameStatus !== CONFIG.STATUS.PLAYING) return;
+        if (!State.unsafeTiltWarning && State.balanceZone !== 'critical') return;
+
+        const { LOGICAL_WIDTH: W } = CONFIG.CANVAS;
+        const pulse = 0.72 + 0.28 * Math.sin(State.elapsedTime * 10);
+        const isCritical = State.balanceZone === 'critical';
+
+        const pillW = 330;
+        const pillH = 26;
+        const pillX = (W - pillW) / 2;
+        const pillY = 74;
+
+        ctx.save();
+        ctx.globalAlpha *= pulse;
+        ctx.fillStyle = isCritical ? 'rgba(138, 34, 30, 0.88)' : 'rgba(122, 86, 20, 0.84)';
+        ctx.strokeStyle = isCritical ? '#eb5e55' : '#f2c14e';
         ctx.lineWidth = 1.5;
-        const critX = barX + barW * 0.25;
-        const safeX = barX + barW * 0.6;
-        ctx.beginPath();
-        ctx.moveTo(critX, barY + 1);
-        ctx.lineTo(critX, barY + barH - 1);
-        ctx.moveTo(safeX, barY + 1);
-        ctx.lineTo(safeX, barY + barH - 1);
+        traceRoundedRect(ctx, pillX, pillY, pillW, pillH, 999);
+        ctx.fill();
         ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 12px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(
+            isCritical
+                ? 'UNSAFE CARGO TILT \u2014 COUNTER-STEER TO STABILIZE'
+                : 'CARGO BALANCE CAUTION \u2014 EASE TURNS',
+            W / 2,
+            pillY + 17
+        );
+        ctx.restore();
     }
 
     /**
@@ -214,7 +315,7 @@
 
                 ctx.fillStyle = PALETTE.TEXT_MUTED;
                 ctx.font = '400 15px "Segoe UI", sans-serif';
-                ctx.fillText(levelData.name + ' \u2014 ' + levelData.subtitle, W / 2, cardY + 108);
+                ctx.fillText(levelData.name + ' \u2014 ' + State.cargo.name + ' (' + State.cargo.weightKg.toFixed(1) + ' kg)', W / 2, cardY + 108);
 
                 ctx.fillStyle = PALETTE.FOAM;
                 ctx.font = '600 15px "Segoe UI", sans-serif';
@@ -277,56 +378,60 @@
         ctx.globalAlpha = hudAlpha;
 
         // 1. Score panel
-        drawPanel(ctx, 20, topY, 140, panelH);
+        drawPanel(ctx, 20, topY, 116, panelH);
         ctx.fillStyle = PALETTE.TEXT_MUTED;
-        ctx.font = '600 11px "Segoe UI", sans-serif';
+        ctx.font = '600 10px "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('SCORE', 32, topY + 18);
+        ctx.fillText('SCORE', 30, topY + 18);
         ctx.fillStyle = PALETTE.TEXT_LIGHT;
-        ctx.font = '700 20px "Segoe UI", sans-serif';
-        ctx.fillText(String(State.score).padStart(5, '0'), 32, topY + 41);
+        ctx.font = '700 19px "Segoe UI", sans-serif';
+        ctx.fillText(String(State.score).padStart(5, '0'), 30, topY + 41, 96);
 
         // 2. Level panel
-        drawPanel(ctx, 172, topY, 248, panelH);
+        drawPanel(ctx, 146, topY, 214, panelH);
         ctx.fillStyle = PALETTE.TEXT_MUTED;
-        ctx.font = '600 11px "Segoe UI", sans-serif';
-        ctx.fillText('LEVEL ' + State.level + ' / ' + Levels.getTotalLevels(), 184, topY + 18);
+        ctx.font = '600 10px "Segoe UI", sans-serif';
+        ctx.fillText('LEVEL ' + State.level + ' / ' + Levels.getTotalLevels(), 156, topY + 18);
         ctx.fillStyle = PALETTE.TEXT_LIGHT;
-        ctx.font = '700 16px "Segoe UI", sans-serif';
-        ctx.fillText(levelData.name, 184, topY + 40);
-
-        // 3. Color-coded Balance Meter & Tilt Angle
-        renderBalanceGauge(ctx, 432, topY, 288, panelH);
-
-        // 4. Water Temperature panel
-        drawPanel(ctx, 732, topY, 162, panelH);
-        ctx.fillStyle = PALETTE.TEXT_MUTED;
-        ctx.font = '600 11px "Segoe UI", sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText('WATER TEMP', 744, topY + 18);
-        ctx.fillStyle = PALETTE.FOAM;
-        ctx.font = '700 18px "Segoe UI", sans-serif';
-        ctx.fillText(State.temperature.toFixed(1) + ' \u00B0C', 744, topY + 41);
-
-        // 5. Tide Timer panel
-        drawPanel(ctx, 906, topY, 166, panelH);
-        ctx.fillStyle = PALETTE.TEXT_MUTED;
-        ctx.font = '600 11px "Segoe UI", sans-serif';
-        ctx.fillText('TIDE TIMER', 918, topY + 18);
-        ctx.fillStyle = PALETTE.BRASS;
-        ctx.font = '700 18px "Segoe UI", sans-serif';
-        ctx.fillText(formatTideTime(State.tideTimer), 918, topY + 41);
-
-        // 6. Game Status badge
-        drawPanel(ctx, 1084, topY, 176, panelH);
-        ctx.fillStyle = PALETTE.TEXT_MUTED;
-        ctx.font = '600 11px "Segoe UI", sans-serif';
-        ctx.fillText('STATUS', 1096, topY + 18);
-        ctx.fillStyle = State.gameStatus === CONFIG.STATUS.PLAYING ? '#8de99b' : PALETTE.TEXT_LIGHT;
         ctx.font = '700 15px "Segoe UI", sans-serif';
-        ctx.fillText(State.gameStatus.toUpperCase().replace('_', ' '), 1096, topY + 40);
+        ctx.fillText(levelData.name, 156, topY + 40, 194);
 
-        // 7. Smooth state transition overlays
+        // 3. Balance Meter & Tilt Angle
+        renderBalanceGauge(ctx, 370, topY, 260, panelH);
+
+        // 4. Cargo Weight & Load Stability
+        renderCargoGauge(ctx, 640, topY, 236, panelH);
+
+        // 5. Water Temperature panel
+        drawPanel(ctx, 886, topY, 126, panelH);
+        ctx.fillStyle = PALETTE.TEXT_MUTED;
+        ctx.font = '600 10px "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('WATER TEMP', 896, topY + 18);
+        ctx.fillStyle = PALETTE.FOAM;
+        ctx.font = '700 17px "Segoe UI", sans-serif';
+        ctx.fillText(State.temperature.toFixed(1) + ' \u00B0C', 896, topY + 41, 106);
+
+        // 6. Tide Timer panel
+        drawPanel(ctx, 1022, topY, 124, panelH);
+        ctx.fillStyle = PALETTE.TEXT_MUTED;
+        ctx.font = '600 10px "Segoe UI", sans-serif';
+        ctx.fillText('TIDE TIMER', 1032, topY + 18);
+        ctx.fillStyle = PALETTE.BRASS;
+        ctx.font = '700 17px "Segoe UI", sans-serif';
+        ctx.fillText(formatTideTime(State.tideTimer), 1032, topY + 41, 104);
+
+        // 7. Game Status badge
+        drawPanel(ctx, 1156, topY, 104, panelH);
+        ctx.fillStyle = PALETTE.TEXT_MUTED;
+        ctx.font = '600 10px "Segoe UI", sans-serif';
+        ctx.fillText('STATUS', 1166, topY + 18);
+        ctx.fillStyle = State.gameStatus === CONFIG.STATUS.PLAYING ? '#8de99b' : PALETTE.TEXT_LIGHT;
+        ctx.font = '700 13px "Segoe UI", sans-serif';
+        ctx.fillText(State.gameStatus.toUpperCase().replace('_', ' '), 1166, topY + 40, 84);
+
+        // 8. Unsafe Cargo Tilt Warning Pill & Modal Overlays
+        renderUnsafeWarningBanner(ctx);
         renderStatusOverlay(ctx, levelData);
 
         ctx.restore();

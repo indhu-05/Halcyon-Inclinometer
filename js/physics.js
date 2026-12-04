@@ -2,9 +2,10 @@
  * physics.js
  * Pure, rendering-independent 2D physics calculations for Tidepool Eddy Inclinometer:
  *   - Frame-rate-independent fluid drag & velocity integration
- *   - Uneven coastal path slope & terrain tilt estimation
- *   - Damped gravity pendulum physics for the hanging plumb-bob
- *   - Safe / moderate / critical balance stability evaluation
+ *   - Cargo center-of-mass (CoM) & load distribution torque calculations
+ *   - Uneven coastal path slope & cargo-weighted rig tilt with gradual recovery
+ *   - Damped gravity pendulum physics coupled to cargo imbalance
+ *   - Safe / moderate / critical balance & load stability evaluation
  */
 (function (global) {
     'use strict';
@@ -58,31 +59,69 @@
     }
 
     /**
-     * Computes updated rig tilt angle (degrees) toward a target angle with smooth recovery.
+     * Calculates combined rig + cargo Center of Mass (CoM) and load distribution torque.
+     * @param {Object} cargoState - { weightKg, centerOffsetX, centerOffsetY }
+     * @param {number} rigTiltDeg
+     * @returns {{ totalMass: number, weightRatio: number, comX: number, comY: number, loadTiltBiasDeg: number, momentDeg: number, inertiaFactor: number }}
+     */
+    function computeCargoCenterOfMass(cargoState, rigTiltDeg) {
+        const P = CONFIG.PHYSICS;
+        const rigMass = P.RIG_BASE_MASS_KG;
+        const cargoMass = cargoState && typeof cargoState.weightKg === 'number' ? cargoState.weightKg : 6.0;
+        const offsetX = cargoState && typeof cargoState.centerOffsetX === 'number' ? cargoState.centerOffsetX : 0;
+        const offsetY = cargoState && typeof cargoState.centerOffsetY === 'number' ? cargoState.centerOffsetY : 0.35;
+
+        const totalMass = rigMass + cargoMass;
+        const weightRatio = cargoMass / rigMass;
+        const comX = (cargoMass * offsetX) / totalMass;
+        const comY = (rigMass * 0.2 + cargoMass * offsetY) / totalMass;
+
+        const rigTiltRad = (rigTiltDeg || 0) * DEG_TO_RAD;
+        const loadTiltBiasDeg = comX * P.CARGO_BIAS_GAIN;
+        const momentDeg = Math.sin(rigTiltRad) * comY * weightRatio * P.CARGO_MOMENT_GAIN * 20;
+        const inertiaFactor = 1 + weightRatio * 0.22;
+
+        return {
+            totalMass: totalMass,
+            weightRatio: weightRatio,
+            comX: comX,
+            comY: comY,
+            loadTiltBiasDeg: loadTiltBiasDeg,
+            momentDeg: momentDeg,
+            inertiaFactor: inertiaFactor
+        };
+    }
+
+    /**
+     * Computes updated rig tilt angle (degrees) with cargo weight inertia and
+     * gradual recovery (accelerated smoothly when the player counter-steers to correct balance).
      * @param {number} currentBalance - Current tilt in degrees
      * @param {number} targetImpulse - Target tilt angle in degrees
      * @param {number} dt
+     * @param {number} [recoveryMultiplier=1]
      * @returns {number}
      */
-    function updateInclinometerBalance(currentBalance, targetImpulse, dt) {
+    function updateInclinometerBalance(currentBalance, targetImpulse, dt, recoveryMultiplier) {
         const maxTilt = CONFIG.PHYSICS.MAX_TILT_DEG;
-        const recovery = CONFIG.PHYSICS.TILT_RECOVERY;
+        const mult = typeof recoveryMultiplier === 'number' ? recoveryMultiplier : 1;
+        const recovery = CONFIG.PHYSICS.TILT_RECOVERY * mult;
         const next = lerp(currentBalance, targetImpulse, clamp(recovery * dt, 0, 1));
         return clamp(next, -maxTilt, maxTilt);
     }
 
     /**
-     * Samples the local winding path slope and uneven coastal stone undulation
-     * beneath the rig to determine natural terrain tilt in degrees.
+     * Samples the local winding path slope, uneven coastal stone undulation,
+     * and cargo load distribution to determine target rig tilt in degrees.
      * @param {number} x
      * @param {number} y
      * @param {number} vx
      * @param {number} vy
      * @param {Object} levelData
      * @param {number} time
+     * @param {Object} [comInfo]
      * @returns {{ targetRigTiltDeg: number, slopeDeg: number }}
      */
-    function computeTerrainTilt(x, y, vx, vy, levelData, time) {
+    function computeTerrainTilt(x, y, vx, vy, levelData, time, comInfo) {
         const maxTilt = CONFIG.PHYSICS.MAX_TILT_DEG;
         const difficulty = levelData && typeof levelData.difficulty === 'number' ? levelData.difficulty : 1;
         const path = levelData && Array.isArray(levelData.windingPath) ? levelData.windingPath : null;
@@ -123,18 +162,21 @@
         const speed = Math.sqrt(vx * vx + vy * vy);
         const moveRatio = clamp(speed / CONFIG.PHYSICS.MAX_SPEED, 0.08, 1.0);
 
-        // Uneven coastal stone ridges & gentle swell undulation across the cove
         const levelSeed = levelData ? levelData.id : 1;
         const stoneWave =
-            Math.sin(x * 0.022 + levelSeed * 1.1) * (4.2 + difficulty * 0.9) +
-            Math.cos(x * 0.048 + y * 0.015) * (2.0 + difficulty * 0.35);
+            Math.sin(x * 0.022 + levelSeed * 1.1) * (4.0 + difficulty * 0.85) +
+            Math.cos(x * 0.048 + y * 0.015) * (1.8 + difficulty * 0.35);
 
-        const gentleSwell = Math.sin(time * 1.8) * 1.4;
-        const velocityLean = (vx / CONFIG.PHYSICS.MAX_SPEED) * 8.5;
+        const gentleSwell = Math.sin(time * 1.8) * 1.3;
+        const velocityLean = (vx / CONFIG.PHYSICS.MAX_SPEED) * 8.2;
 
-        const slopeDeg = pathSlope * 24 * pathWeight;
+        const loadBias = comInfo ? comInfo.loadTiltBiasDeg : 0;
+        const loadMoment = comInfo ? comInfo.momentDeg : 0;
+        const weightAmplify = comInfo ? 1 + comInfo.comY * comInfo.weightRatio * 0.25 : 1;
+
+        const slopeDeg = pathSlope * 23 * pathWeight;
         const targetRigTiltDeg = clamp(
-            slopeDeg + stoneWave * moveRatio + velocityLean + gentleSwell,
+            (slopeDeg + stoneWave * moveRatio + velocityLean) * weightAmplify + loadBias + loadMoment + gentleSwell,
             -maxTilt,
             maxTilt
         );
@@ -147,19 +189,27 @@
 
     /**
      * Advances the hanging plumb-bob pendulum simulation using sub-stepped
-     * symplectic Euler integration with gravity, inertia from rig motion, and damping.
-     * @param {{ plumbBobAngle: number, plumbBobAngularVelocity: number, plumbBobAngularAcceleration: number }} state
+     * symplectic Euler integration with gravity, rig motion inertia,
+     * cargo imbalance torque, and damping.
+     * @param {{ balance: number, plumbBobAngle: number, plumbBobAngularVelocity: number, plumbBobAngularAcceleration: number }} state
      * @param {number} horizontalAccel - Rig horizontal acceleration (px/s^2)
      * @param {number} rigTiltDeltaDeg - Rate of change of rig tilt (deg/s)
      * @param {number} dt - Delta time in seconds
+     * @param {Object} [comInfo] - Cargo Center-of-Mass profile
      */
-    function stepPendulumPhysics(state, horizontalAccel, rigTiltDeltaDeg, dt) {
+    function stepPendulumPhysics(state, horizontalAccel, rigTiltDeltaDeg, dt, comInfo) {
         if (dt <= 0) return;
 
         const P = CONFIG.PHYSICS;
         const gOverL = P.PENDULUM_GRAVITY / P.PENDULUM_LENGTH;
         const damping = P.PENDULUM_DAMPING;
         const maxRad = P.PENDULUM_MAX_DEG * DEG_TO_RAD;
+        const inertiaFactor = comInfo ? comInfo.inertiaFactor : 1;
+
+        // Subtle pendulum shift induced by asymmetric/heavy cargo imbalance
+        const cargoImbalanceTorque = comInfo
+            ? (comInfo.comX * 0.32 + (state.balance * DEG_TO_RAD) * comInfo.comY * comInfo.weightRatio * 0.4)
+            : 0;
 
         let theta = state.plumbBobAngle * DEG_TO_RAD;
         let omega = state.plumbBobAngularVelocity * DEG_TO_RAD;
@@ -174,7 +224,7 @@
             const terrainKick = rigTiltDeltaDeg * DEG_TO_RAD * P.PENDULUM_SLOPE_GAIN;
             const dampingTorque = -damping * omega;
 
-            alpha = gravityTorque + inertialKick + terrainKick + dampingTorque;
+            alpha = (gravityTorque + inertialKick + terrainKick + cargoImbalanceTorque + dampingTorque) / inertiaFactor;
             omega += alpha * subDt;
             theta += omega * subDt;
 
@@ -193,38 +243,57 @@
     }
 
     /**
-     * Evaluates safe/moderate/critical balance stability (0..100%) from current
-     * rig tilt, plumb-bob swing, and active level's balanceTolerance.
+     * Evaluates rig balance stability and cargo load stability (0..100%),
+     * status zone ('safe' | 'moderate' | 'critical'), and unsafe tilt warning.
      * @param {number} rigTiltDeg
      * @param {number} plumbBobAngleDeg
      * @param {Object} levelData
-     * @returns {{ balanceStability: number, balanceZone: string, instabilityWarning: number }}
+     * @param {Object} [cargoState]
+     * @param {Object} [comInfo]
+     * @returns {{ balanceStability: number, loadStability: number, balanceZone: string, instabilityWarning: number, unsafeTiltWarning: boolean }}
      */
-    function evaluateBalanceStability(rigTiltDeg, plumbBobAngleDeg, levelData) {
+    function evaluateBalanceStability(rigTiltDeg, plumbBobAngleDeg, levelData, cargoState, comInfo) {
         const P = CONFIG.PHYSICS;
-        const criticalLimit = Math.max(22, levelData && typeof levelData.balanceTolerance === 'number' ? levelData.balanceTolerance : 32);
+        const criticalLimit = Math.max(
+            22,
+            levelData && typeof levelData.balanceTolerance === 'number' ? levelData.balanceTolerance : 32
+        );
 
-        // Relative scale deflection plus absolute rig lean
         const relativeDeflection = Math.abs(rigTiltDeg - plumbBobAngleDeg);
         const excursion = Math.abs(rigTiltDeg) * 0.55 + relativeDeflection * 0.45;
 
-        const stability = clamp(100 * (1 - excursion / criticalLimit), 0, 100);
+        const weightStress = comInfo
+            ? 1 + Math.max(0, comInfo.weightRatio - 0.5) * 0.14 + Math.abs(comInfo.comX) * 0.04
+            : 1;
+        const sensitivity = cargoState && typeof cargoState.sensitivity === 'number' ? cargoState.sensitivity : 1;
+
+        const balanceStability = clamp(100 * (1 - (excursion * weightStress) / criticalLimit), 0, 100);
+        const loadStability = clamp(
+            100 * (1 - (excursion * (0.72 + sensitivity * 0.25)) / criticalLimit),
+            0,
+            100
+        );
+
+        const minStability = Math.min(balanceStability, loadStability);
+        const unsafeTiltWarning = minStability < P.UNSAFE_WARNING_THRESHOLD;
 
         let zone = 'safe';
         let warning = 0;
 
-        if (stability < P.STABILITY_MODERATE_MIN) {
+        if (minStability < P.STABILITY_MODERATE_MIN) {
             zone = 'critical';
             warning = 1;
-        } else if (stability < P.STABILITY_SAFE_MIN) {
+        } else if (minStability < P.STABILITY_SAFE_MIN) {
             zone = 'moderate';
             warning = 0.45;
         }
 
         return {
-            balanceStability: stability,
+            balanceStability: balanceStability,
+            loadStability: loadStability,
             balanceZone: zone,
-            instabilityWarning: warning
+            instabilityWarning: warning,
+            unsafeTiltWarning: unsafeTiltWarning
         };
     }
 
@@ -233,6 +302,7 @@
         lerp,
         applyWaterDrag,
         integrateVelocity,
+        computeCargoCenterOfMass,
         updateInclinometerBalance,
         computeTerrainTilt,
         stepPendulumPhysics,

@@ -25,6 +25,7 @@
             currentStrength: 18,
             eddyCount: 1,
             balanceTolerance: 38,
+            cargoType: 'tide_vial',
             waterTint: { top: '#6bc7cf', mid: '#328b8f', deep: '#174e5e' },
             environment: {
                 skyTop: '#cbe6f0',
@@ -84,6 +85,7 @@
             currentStrength: 32,
             eddyCount: 2,
             balanceTolerance: 34,
+            cargoType: 'shell_crate',
             waterTint: { top: '#5ebec9', mid: '#297e86', deep: '#144555' },
             environment: {
                 skyTop: '#c4e0ec',
@@ -148,6 +150,7 @@
             currentStrength: 48,
             eddyCount: 3,
             balanceTolerance: 30,
+            cargoType: 'kelp_sample',
             waterTint: { top: '#53b2bf', mid: '#23727b', deep: '#113c4c' },
             environment: {
                 skyTop: '#bedbe8',
@@ -212,6 +215,7 @@
             currentStrength: 62,
             eddyCount: 3,
             balanceTolerance: 26,
+            cargoType: 'thermal_core',
             waterTint: { top: '#4da5b2', mid: '#206572', deep: '#0f3545' },
             environment: {
                 skyTop: '#c6dce6',
@@ -277,6 +281,7 @@
             currentStrength: 78,
             eddyCount: 4,
             balanceTolerance: 22,
+            cargoType: 'basalt_core',
             waterTint: { top: '#4396a8', mid: '#1b5868', deep: '#0b2b3a' },
             environment: {
                 skyTop: '#b7d4e2',
@@ -343,6 +348,7 @@
             currentStrength: 94,
             eddyCount: 5,
             balanceTolerance: 19,
+            cargoType: 'sonar_buoy',
             waterTint: { top: '#3c8798', mid: '#184b5c', deep: '#092230' },
             environment: {
                 skyTop: '#a9c7d9',
@@ -411,6 +417,7 @@
             currentStrength: 112,
             eddyCount: 6,
             balanceTolerance: 16,
+            cargoType: 'abyssal_bell',
             waterTint: { top: '#337587', mid: '#144151', deep: '#071c28' },
             environment: {
                 skyTop: '#a5bfd0',
@@ -516,8 +523,11 @@
         State.plumbBobAngularVelocity = 0;
         State.plumbBobAngularAcceleration = 0;
         State.balanceStability = 100;
+        State.loadStability = 100;
         State.balanceZone = 'safe';
         State.instabilityWarning = 0;
+        State.unsafeTiltWarning = false;
+        StateActions.setCargoLoad(levelData.cargoType || 'tide_vial');
         StateActions.syncPlayerPosition(levelData.spawn.x, levelData.spawn.y);
 
         if (Tidepool.Player && typeof Tidepool.Player.reset === 'function') {

@@ -107,8 +107,20 @@
             plumbBobAngularVelocity: 0, // deg/s
             plumbBobAngularAcceleration: 0, // deg/s^2
             balanceStability: 100, // 0..100 stability percentage
+            loadStability: 100, // 0..100 cargo load stability percentage
             balanceZone: 'safe', // 'safe' | 'moderate' | 'critical'
             instabilityWarning: 0, // 0..1 visual warning intensity
+            unsafeTiltWarning: false, // True when cargo approaches unsafe tilt condition
+            cargo: {
+                type: 'tide_vial',
+                name: 'Tide Vial Pack',
+                weightKg: 6.0,
+                centerOffsetX: 0.0,
+                centerOffsetY: 0.35,
+                sensitivity: 0.85,
+                comX: 0,
+                comY: 0.25
+            },
             temperature: CONFIG.ENVIRONMENT.DEFAULT_TEMPERATURE,
             tideTimer: CONFIG.ENVIRONMENT.DEFAULT_TIDE_TIMER,
             gameStatus: CONFIG.STATUS.MENU,
@@ -159,8 +171,11 @@
         GameState.plumbBobAngularVelocity = fresh.plumbBobAngularVelocity;
         GameState.plumbBobAngularAcceleration = fresh.plumbBobAngularAcceleration;
         GameState.balanceStability = fresh.balanceStability;
+        GameState.loadStability = fresh.loadStability;
         GameState.balanceZone = fresh.balanceZone;
         GameState.instabilityWarning = fresh.instabilityWarning;
+        GameState.unsafeTiltWarning = fresh.unsafeTiltWarning;
+        GameState.cargo = Object.assign({}, fresh.cargo);
         GameState.temperature = fresh.temperature;
         GameState.tideTimer = fresh.tideTimer;
         GameState.gameStatus = targetStatus || CONFIG.STATUS.READY;
@@ -290,12 +305,52 @@
         savePersistedData();
     }
 
+    /**
+     * Updates centralized cargo weight, type, and center-of-mass parameters.
+     * Supports preset cargo types or custom adjustable load values.
+     * @param {Object|string} cargoSpec - Cargo type ID or partial cargo settings
+     */
+    function setCargoLoad(cargoSpec) {
+        const preset =
+            typeof cargoSpec === 'string'
+                ? CONFIG.CARGO_TYPES[cargoSpec]
+                : cargoSpec && cargoSpec.type && CONFIG.CARGO_TYPES[cargoSpec.type]
+                    ? CONFIG.CARGO_TYPES[cargoSpec.type]
+                    : null;
+
+        if (preset) {
+            GameState.cargo.type = preset.id;
+            GameState.cargo.name = preset.name;
+            GameState.cargo.weightKg = preset.weightKg;
+            GameState.cargo.centerOffsetX = preset.centerOffsetX;
+            GameState.cargo.centerOffsetY = preset.centerOffsetY;
+            GameState.cargo.sensitivity = preset.sensitivity;
+        }
+
+        if (cargoSpec && typeof cargoSpec === 'object') {
+            if (typeof cargoSpec.name === 'string') GameState.cargo.name = cargoSpec.name;
+            if (typeof cargoSpec.weightKg === 'number') {
+                GameState.cargo.weightKg = Math.max(1, Math.min(50, cargoSpec.weightKg));
+            }
+            if (typeof cargoSpec.centerOffsetX === 'number') {
+                GameState.cargo.centerOffsetX = Math.max(-6, Math.min(6, cargoSpec.centerOffsetX));
+            }
+            if (typeof cargoSpec.centerOffsetY === 'number') {
+                GameState.cargo.centerOffsetY = Math.max(0.1, Math.min(1.5, cargoSpec.centerOffsetY));
+            }
+            if (typeof cargoSpec.sensitivity === 'number') {
+                GameState.cargo.sensitivity = Math.max(0.5, Math.min(2.5, cargoSpec.sensitivity));
+            }
+        }
+    }
+
     Tidepool.State = GameState;
     Tidepool.StateActions = {
         resetGameState,
         setGameStatus,
         updateTransitions,
         syncPlayerPosition,
+        setCargoLoad,
         isLevelUnlocked,
         isLevelCompleted,
         completeLevel,

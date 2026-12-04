@@ -586,8 +586,8 @@
     }
 
     /**
-     * Cargo Load: coastal specimen crate and glowing sea-glass tide canister
-     * strapped securely onto the inclinometer rig deck.
+     * Cargo Load: coastal specimen crate, tank, core, or beacon strapped
+     * rigidly onto the inclinometer rig's deck attachment point.
      */
     class CargoSprite extends BaseSprite {
         constructor(options) {
@@ -600,71 +600,151 @@
                     opts
                 )
             );
-            this.loadType = opts.loadType || 'specimen_crate';
-            this.mass = typeof opts.mass === 'number' ? opts.mass : 1.0;
-            this.tiltShift = 0;
+            this.loadType = opts.loadType || 'tide_vial';
+            this.mass = typeof opts.mass === 'number' ? opts.mass : 6.0;
+            this.centerOffsetX = typeof opts.centerOffsetX === 'number' ? opts.centerOffsetX : 0;
+            this.centerOffsetY = typeof opts.centerOffsetY === 'number' ? opts.centerOffsetY : 0.35;
             this.stability = 1.0;
+            this.unsafeWarning = false;
         }
 
-        update(dt, rigRotationRad) {
+        update(dt) {
             super.update(dt);
-            // Subtle load shift response ready for Phase 06 balancing mechanics
-            this.tiltShift = typeof rigRotationRad === 'number' ? Math.sin(rigRotationRad) * 1.6 : 0;
+            // Cargo stays strictly locked to its rig deck attachment point (no independent movement)
         }
 
         render(ctx) {
             const { PALETTE } = CONFIG;
+            const spec = (CONFIG.CARGO_TYPES && CONFIG.CARGO_TYPES[this.loadType]) || {
+                bodyColor: '#c88d55',
+                accentColor: '#6fe3d6',
+                shape: 'crate'
+            };
+
+            const accentColor =
+                this.stability < 0.25
+                    ? '#eb5e55'
+                    : this.stability < 0.6
+                        ? '#f2c14e'
+                        : spec.accentColor;
 
             this.withTransform(ctx, function (c) {
                 c.lineJoin = 'round';
                 c.lineCap = 'round';
-                c.translate(this.tiltShift, 0);
 
-                // Warm cedar specimen crate
-                c.fillStyle = '#c88d55';
+                // Unsafe tilt caution aura around attached cargo
+                if (this.unsafeWarning) {
+                    const pulse = 0.55 + 0.45 * Math.sin(this.idleTime * 10);
+                    c.strokeStyle = 'rgba(235, 94, 85, ' + (0.75 * pulse).toFixed(2) + ')';
+                    c.lineWidth = 2.4;
+                    c.beginPath();
+                    c.ellipse(0, -5, 14, 9.5, 0, 0, Math.PI * 2);
+                    c.stroke();
+                }
+
                 c.strokeStyle = OUTLINE_COLOR;
                 c.lineWidth = 1.5;
+
+                if (spec.shape === 'tank') {
+                    // Kelp Press Tank
+                    c.fillStyle = spec.bodyColor;
+                    c.beginPath();
+                    c.rect(-10, -10, 20, 12);
+                    c.fill();
+                    c.stroke();
+
+                    c.fillStyle = accentColor;
+                    c.fillRect(-6, -8, 12, 8);
+                    c.strokeRect(-6, -8, 12, 8);
+                } else if (spec.shape === 'core') {
+                    // Heavy Vent / Basalt Core Drum
+                    c.fillStyle = spec.bodyColor;
+                    c.beginPath();
+                    c.rect(-11, -10, 22, 12);
+                    c.fill();
+                    c.stroke();
+
+                    c.fillStyle = accentColor;
+                    c.fillRect(-11, -6, 22, 4);
+                    c.strokeRect(-11, -6, 22, 4);
+                } else if (spec.shape === 'beacon') {
+                    // Deep Sonar Buoy
+                    c.fillStyle = spec.bodyColor;
+                    c.beginPath();
+                    c.moveTo(-10, 2);
+                    c.lineTo(-7, -10);
+                    c.lineTo(7, -10);
+                    c.lineTo(10, 2);
+                    c.closePath();
+                    c.fill();
+                    c.stroke();
+
+                    c.fillStyle = accentColor;
+                    c.beginPath();
+                    c.arc(0, -10.5, 4.5, Math.PI, 0);
+                    c.fill();
+                    c.stroke();
+                } else if (spec.shape === 'bell') {
+                    // Abyssal Pressure Bell Dome
+                    c.fillStyle = spec.bodyColor;
+                    c.beginPath();
+                    c.arc(0, 1, 11.5, Math.PI, 0);
+                    c.lineTo(11.5, 2);
+                    c.lineTo(-11.5, 2);
+                    c.closePath();
+                    c.fill();
+                    c.stroke();
+
+                    c.fillStyle = accentColor;
+                    c.beginPath();
+                    c.arc(0, -4.5, 3.6, 0, Math.PI * 2);
+                    c.fill();
+                    c.stroke();
+                } else {
+                    // Specimen Crate + Tide Canister
+                    c.fillStyle = spec.bodyColor;
+                    c.beginPath();
+                    c.rect(-10, -8, 20, 10);
+                    c.fill();
+                    c.stroke();
+
+                    c.strokeStyle = '#8b572c';
+                    c.lineWidth = 1.1;
+                    c.beginPath();
+                    c.moveTo(-9, -3);
+                    c.lineTo(9, -3);
+                    c.stroke();
+
+                    c.fillStyle = PALETTE.BRASS;
+                    c.fillRect(-10, -8, 3, 3);
+                    c.fillRect(7, -8, 3, 3);
+
+                    c.fillStyle = accentColor;
+                    c.strokeStyle = OUTLINE_COLOR;
+                    c.lineWidth = 1.3;
+                    c.beginPath();
+                    c.ellipse(0, -10.5, 5.5, 3.2, 0, 0, Math.PI * 2);
+                    c.fill();
+                    c.stroke();
+                }
+
+                // Rigid leather/brass tie-down straps locked to rig deck
+                c.strokeStyle = '#4e331f';
+                c.lineWidth = 1.9;
                 c.beginPath();
-                c.rect(-10, -8, 20, 10);
+                c.moveTo(-5, 2);
+                c.lineTo(-5, -8);
+                c.moveTo(5, 2);
+                c.lineTo(5, -8);
+                c.stroke();
+
+                // Subtle Center-of-Mass marker dot showing load distribution offset
+                const comMarkX = Math.max(-7, Math.min(7, this.centerOffsetX * 1.6));
+                const comMarkY = -3 - Math.min(5, this.centerOffsetY * 3.2);
+                c.fillStyle = PALETTE.FOAM;
+                c.beginPath();
+                c.arc(comMarkX, comMarkY, 1.5, 0, Math.PI * 2);
                 c.fill();
-                c.stroke();
-
-                // Crate plank slat & brass corner trim
-                c.strokeStyle = '#925d30';
-                c.lineWidth = 1.1;
-                c.beginPath();
-                c.moveTo(-9, -3);
-                c.lineTo(9, -3);
-                c.stroke();
-
-                c.fillStyle = PALETTE.BRASS;
-                c.fillRect(-10, -8, 3, 3);
-                c.fillRect(7, -8, 3, 3);
-
-                // Strapped sea-glass tide canister resting atop crate (tints on instability)
-                c.fillStyle = this.stability < 0.25 ? '#f29b6b' : this.stability < 0.6 ? '#c8df78' : '#6fe3d6';
-                c.strokeStyle = OUTLINE_COLOR;
-                c.lineWidth = 1.3;
-                c.beginPath();
-                c.ellipse(0, -10.5, 5.5, 3.2, 0, 0, Math.PI * 2);
-                c.fill();
-                c.stroke();
-
-                // Canister specular glint
-                c.fillStyle = 'rgba(255, 255, 255, 0.72)';
-                c.beginPath();
-                c.ellipse(-1.5, -11.4, 2.0, 0.9, -0.2, 0, Math.PI * 2);
-                c.fill();
-
-                // Leather tie-down strap securing cargo to rig deck
-                c.strokeStyle = '#5c3c24';
-                c.lineWidth = 1.8;
-                c.beginPath();
-                c.moveTo(-4, 2);
-                c.lineTo(-4, -8);
-                c.moveTo(4, 2);
-                c.lineTo(4, -8);
-                c.stroke();
             });
         }
     }

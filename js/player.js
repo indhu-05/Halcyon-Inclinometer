@@ -33,6 +33,8 @@
         scale: CONFIG.PLAYER.SPRITE_SCALE
     });
 
+    let warningCooldown = 0;
+
     const Player = {
         x: CONFIG.PLAYER.START_X,
         y: CONFIG.PLAYER.START_Y,
@@ -52,7 +54,7 @@
 
         /**
          * Synchronizes all four sprite components from centralized State
-         * (State.playerPosition, State.balance, State.plumbBobAngle, State.balanceZone).
+         * while keeping Cargo rigidly attached to the rig's deck mount.
          * @param {number} [idleBob=0]
          */
         syncSprites(idleBob) {
@@ -74,12 +76,18 @@
             rigSprite.balanceZone = State.balanceZone;
             rigSprite.instabilityWarning = State.instabilityWarning;
 
+            // Cargo remains securely attached to the rig deck (no independent drift)
             const deckPos = rigSprite.getCargoDeckWorldPosition();
             cargoSprite.setScale(s);
             cargoSprite.facing = this.facing;
             cargoSprite.setPosition(deckPos.x, deckPos.y);
             cargoSprite.setRotation(rigTiltRad);
-            cargoSprite.stability = State.balanceStability / 100;
+            cargoSprite.loadType = State.cargo.type;
+            cargoSprite.mass = State.cargo.weightKg;
+            cargoSprite.centerOffsetX = State.cargo.centerOffsetX;
+            cargoSprite.centerOffsetY = State.cargo.centerOffsetY;
+            cargoSprite.stability = State.loadStability / 100;
+            cargoSprite.unsafeWarning = State.unsafeTiltWarning;
 
             const pivotPos = rigSprite.getPivotWorldPosition();
             plumbBobSprite.setScale(s);
@@ -94,6 +102,15 @@
          */
         setScale(scale) {
             this.spriteScale = Math.max(0.4, Math.min(2.0, scale));
+            this.syncSprites(0);
+        },
+
+        /**
+         * Adjusts cargo load type or custom weight/offset dynamically.
+         * @param {Object|string} cargoSpec
+         */
+        setCargoLoad(cargoSpec) {
+            StateActions.setCargoLoad(cargoSpec);
             this.syncSprites(0);
         },
 
@@ -126,20 +143,23 @@
             this.vy = 0;
             this.bobPhase = 0;
             this.facing = 1;
+            warningCooldown = 0;
             State.balance = 0;
             State.plumbBobAngle = 0;
             State.plumbBobAngularVelocity = 0;
             State.plumbBobAngularAcceleration = 0;
             State.balanceStability = 100;
+            State.loadStability = 100;
             State.balanceZone = 'safe';
             State.instabilityWarning = 0;
+            State.unsafeTiltWarning = false;
             StateActions.syncPlayerPosition(this.x, this.y);
             this.syncSprites(0);
         },
 
         /**
-         * Updates player movement, uneven-path rig tilt, plumb-bob pendulum physics,
-         * and sprite animations using delta time.
+         * Updates player movement, cargo CoM & load distribution tilt,
+         * plumb-bob pendulum physics, gradual balance recovery, and sprite animations.
          * @param {number} dt - Delta time in seconds
          * @param {{ x: number, y: number }} inputAxis - Normalized input vector
          * @param {Object} levelData - Active level configuration
@@ -150,6 +170,13 @@
             }
 
             this.bobPhase += dt * 2.2;
+            if (warningCooldown > 0) {
+                warningCooldown = Math.max(0, warningCooldown - dt);
+            }
+
+            const comInfo = Physics.computeCargoCenterOfMass(State.cargo, State.balance);
+            State.cargo.comX = comInfo.comX;
+            State.cargo.comY = comInfo.comY;
 
             if (State.gameStatus === CONFIG.STATUS.PLAYING) {
                 if (Math.abs(inputAxis.x) > 0.1) {
@@ -159,7 +186,9 @@
                 const prevVx = this.vx;
                 const prevBalance = State.balance;
 
-                const accel = CONFIG.PHYSICS.THRUST_ACCEL;
+                // Heavier cargo slightly increases fluid inertia
+                const massAccelScale = 1 / (1 + Math.max(0, comInfo.weightRatio - 0.5) * 0.12);
+                const accel = CONFIG.PHYSICS.THRUST_ACCEL * massAccelScale;
                 Physics.integrateVelocity(this, inputAxis.x * accel, inputAxis.y * accel, dt);
                 Physics.applyWaterDrag(this, dt);
 
@@ -169,54 +198,79 @@
                 Collision.resolvePlatformCollisions(this, levelData ? levelData.platforms : []);
                 Collision.clampEntityToTidepool(this);
 
-                // Compute horizontal acceleration for natural plumb-bob inertial swing
                 const horizontalAccel = dt > 0 ? (this.vx - prevVx) / dt : 0;
 
-                // Rig tilts naturally across uneven coastal path & slopes
+                // Uneven path & cargo load distribution tilt
                 const terrain = Physics.computeTerrainTilt(
                     this.x,
                     this.y,
                     this.vx,
                     this.vy,
                     levelData,
-                    State.elapsedTime
+                    State.elapsedTime,
+                    comInfo
                 );
+
+                // Gradual recovery boost when player actively counter-steers against tilt
+                const isCounterSteering =
+                    (State.balance > 4 && inputAxis.x < -0.1) ||
+                    (State.balance < -4 && inputAxis.x > 0.1);
+                const passiveWeightDamp = 1 / (1 + comInfo.weightRatio * 0.12);
+                const recoveryMult = isCounterSteering ? 1.45 : passiveWeightDamp;
+
                 State.balance = Physics.updateInclinometerBalance(
                     State.balance,
                     terrain.targetRigTiltDeg,
-                    dt
+                    dt,
+                    recoveryMult
                 );
 
                 const rigTiltRate = dt > 0 ? (State.balance - prevBalance) / dt : 0;
-                Physics.stepPendulumPhysics(State, horizontalAccel, rigTiltRate, dt);
+                Physics.stepPendulumPhysics(State, horizontalAccel, rigTiltRate, dt, comInfo);
 
                 const stabilityInfo = Physics.evaluateBalanceStability(
                     State.balance,
                     State.plumbBobAngle,
-                    levelData
+                    levelData,
+                    State.cargo,
+                    comInfo
                 );
+
+                const wasUnsafe = State.unsafeTiltWarning;
                 State.balanceStability = stabilityInfo.balanceStability;
+                State.loadStability = stabilityInfo.loadStability;
                 State.balanceZone = stabilityInfo.balanceZone;
+                State.unsafeTiltWarning = stabilityInfo.unsafeTiltWarning;
                 State.instabilityWarning = Physics.lerp(
                     State.instabilityWarning,
                     stabilityInfo.instabilityWarning,
                     Physics.clamp(dt * 8, 0, 1)
                 );
 
+                if (State.unsafeTiltWarning && !wasUnsafe && warningCooldown <= 0) {
+                    warningCooldown = 2.4;
+                    if (Tidepool.Audio && typeof Tidepool.Audio.playWarning === 'function') {
+                        Tidepool.Audio.playWarning();
+                    }
+                }
+
                 StateActions.syncPlayerPosition(this.x, this.y);
             } else if (State.gameStatus === CONFIG.STATUS.READY || State.gameStatus === CONFIG.STATUS.MENU) {
-                // Smoothly settle rig tilt & pendulum back toward resting equilibrium
-                const calmSwell = Math.sin(this.bobPhase) * 2.2;
-                State.balance = Physics.updateInclinometerBalance(State.balance, calmSwell, dt);
-                Physics.stepPendulumPhysics(State, 0, 0, dt);
+                const calmRest = Math.sin(this.bobPhase) * 1.8 + comInfo.loadTiltBiasDeg * 0.35;
+                State.balance = Physics.updateInclinometerBalance(State.balance, calmRest, dt, 1.15);
+                Physics.stepPendulumPhysics(State, 0, 0, dt, comInfo);
 
                 const stabilityInfo = Physics.evaluateBalanceStability(
                     State.balance,
                     State.plumbBobAngle,
-                    levelData
+                    levelData,
+                    State.cargo,
+                    comInfo
                 );
                 State.balanceStability = stabilityInfo.balanceStability;
+                State.loadStability = stabilityInfo.loadStability;
                 State.balanceZone = stabilityInfo.balanceZone;
+                State.unsafeTiltWarning = false;
                 State.instabilityWarning = Physics.lerp(
                     State.instabilityWarning,
                     stabilityInfo.instabilityWarning,
@@ -239,12 +293,12 @@
 
             characterSprite.update(dt);
             rigSprite.update(dt);
-            cargoSprite.update(dt, rigSprite.rotation);
+            cargoSprite.update(dt);
             plumbBobSprite.update(dt, plumbAngleRad);
         },
 
         /**
-         * Renders the assembled rig, cargo, plumb-bob, and Eddy character sprites.
+         * Renders the assembled rig, rigidly attached cargo, plumb-bob, and Eddy sprites.
          * @param {CanvasRenderingContext2D} ctx
          */
         render(ctx) {

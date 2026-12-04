@@ -119,6 +119,10 @@
         playTone(330, 523.25, 0.24, 'sine', 0.12);
     }
 
+    function playWarning() {
+        playTone(480, 340, 0.16, 'triangle', 0.11);
+    }
+
     /**
      * Schedules a single calm coastal chord swell on the ambient music bus.
      */
@@ -195,6 +199,7 @@
         playHover,
         playClick,
         playLocked,
-        playTransition
+        playTransition,
+        playWarning
     };
 })(window);
