@@ -10,7 +10,7 @@
 
     const CONFIG = Object.freeze({
         GAME_TITLE: 'Tidepool Eddy Inclinometer',
-        VERSION: '0.3.0-phase3',
+        VERSION: '0.4.0-phase4',
 
         STORAGE_KEY: 'tidepool_eddy_inclinometer_v1',
 
@@ -97,6 +97,10 @@
             BRASS_DARK: '#8c6222',
             CORAL_ACCENT: '#d97b62',
             KELP: '#358f80',
+            SEA_PLANT_LIGHT: '#58b09c',
+            SHELL_LIGHT: '#f4ead7',
+            SHELL_ACCENT: '#df9a83',
+            SHADOW_SOFT: 'rgba(8, 28, 38, 0.26)',
             TEXT_LIGHT: '#f5f9fa',
             TEXT_MUTED: '#bedbe3',
             HUD_BG: 'rgba(15, 45, 59, 0.78)',
