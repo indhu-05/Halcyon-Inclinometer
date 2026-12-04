@@ -149,10 +149,13 @@
                 comY: 0.25
             },
             temperature: CONFIG.ENVIRONMENT.DEFAULT_TEMPERATURE,
-            thermalPhase: 'normal', // 'normal' | 'warm' | 'cool' (Phase 12 contraction ready)
+            thermalPhase: 'normal', // 'normal' | 'warm' | 'cool'
+            thermalNextExtreme: 'warm', // Alternates 'warm' and 'cool' across continuous cycle
             thermalPhaseTimer: 0,
             expansionLevel: 0, // 0..1 warm expansion intensity
-            thermalFactor: 0, // -1..+1 signed factor (+ = expansion, - = Phase 12 contraction)
+            contractionLevel: 0, // 0..1 cool contraction intensity
+            thermalFactor: 0, // -1..+1 signed factor (+ = expansion, - = contraction)
+            thermometerFill: 0.42, // Smoothly animated [0..1] thermometer column ratio
             rigScaleMultiplier: 1,
             pendulumLengthMultiplier: 1,
             thermalDampingFactor: 1,
@@ -240,9 +243,12 @@
         GameState.cargo = Object.assign({}, fresh.cargo);
         GameState.temperature = fresh.temperature;
         GameState.thermalPhase = fresh.thermalPhase;
+        GameState.thermalNextExtreme = fresh.thermalNextExtreme;
         GameState.thermalPhaseTimer = fresh.thermalPhaseTimer;
         GameState.expansionLevel = fresh.expansionLevel;
+        GameState.contractionLevel = fresh.contractionLevel;
         GameState.thermalFactor = fresh.thermalFactor;
+        GameState.thermometerFill = fresh.thermometerFill;
         GameState.rigScaleMultiplier = fresh.rigScaleMultiplier;
         GameState.pendulumLengthMultiplier = fresh.pendulumLengthMultiplier;
         GameState.thermalDampingFactor = fresh.thermalDampingFactor;

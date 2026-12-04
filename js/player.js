@@ -92,6 +92,7 @@
             rigSprite.balanceZone = State.balanceZone;
             rigSprite.instabilityWarning = State.instabilityWarning;
             rigSprite.thermalExpansion = State.expansionLevel || 0;
+            rigSprite.thermalContraction = State.contractionLevel || 0;
 
             const deckPos = rigSprite.getCargoDeckWorldPosition();
             cargoSprite.setScale(s * (1 + (State.thermalFactor || 0) * 0.04));
@@ -424,14 +425,18 @@
                     levelData,
                     State.elapsedTime,
                     comInfo,
-                    State.expansionLevel || 0
+                    {
+                        expansionLevel: State.expansionLevel || 0,
+                        contractionLevel: State.contractionLevel || 0
+                    }
                 );
 
                 const isCounterSteering =
                     (State.balance > 4 && inputAxis.x < -0.1) ||
                     (State.balance < -4 && inputAxis.x > 0.1);
                 const passiveWeightDamp = 1 / (1 + comInfo.weightRatio * 0.12);
-                const thermalRecoveryFactor = 1 - (State.expansionLevel || 0) * 0.12;
+                const thermalRecoveryFactor =
+                    1 - (State.expansionLevel || 0) * 0.12 + (State.contractionLevel || 0) * 0.12;
                 const recoveryMult = (isCounterSteering ? 1.45 : passiveWeightDamp) * thermalRecoveryFactor;
 
                 State.balance = Physics.updateInclinometerBalance(

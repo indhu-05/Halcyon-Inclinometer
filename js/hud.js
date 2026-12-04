@@ -214,7 +214,7 @@
     }
 
     /**
-     * Renders the visual thermometer, current temperature, and warm-phase indicator.
+     * Renders the visual thermometer, current temperature, and expansion/contraction indicators.
      * @param {CanvasRenderingContext2D} ctx
      * @param {number} x
      * @param {number} y
@@ -224,18 +224,19 @@
     function renderTemperatureGauge(ctx, x, y, w, h) {
         const { PALETTE } = CONFIG;
         const exp = State.expansionLevel || 0;
-        const isWarm = State.thermalPhase === 'warm' || exp > 0.25;
-        const isCool = State.thermalPhase === 'cool' || (State.thermalFactor || 0) < -0.25;
+        const con = State.contractionLevel || 0;
+        const isWarm = State.thermalPhase === 'warm' || exp > 0.2;
+        const isCool = !isWarm && (State.thermalPhase === 'cool' || con > 0.2);
 
         const border = isWarm
-            ? 'rgba(242, 153, 74, 0.78)'
+            ? 'rgba(242, 153, 74, 0.8)'
             : isCool
-                ? 'rgba(110, 196, 232, 0.78)'
+                ? 'rgba(114, 210, 240, 0.82)'
                 : PALETTE.HUD_BORDER;
 
-        drawPanel(ctx, x, y, w, h, border, isWarm ? 1.8 : 1.5);
+        drawPanel(ctx, x, y, w, h, border, (isWarm || isCool) ? 1.8 : 1.5);
 
-        // Visual Thermometer (bulb + column)
+        // Visual Thermometer (bulb + smooth column)
         const thermX = x + 17;
         const tubeW = 6;
         const tubeTop = y + 9;
@@ -243,12 +244,14 @@
         const bulbY = tubeTop + tubeH + 4;
         const bulbR = 5.5;
 
-        const normTemp = Temperature && typeof Temperature.getNormalizedTemperature === 'function'
-            ? Temperature.getNormalizedTemperature()
-            : Math.max(0, Math.min(1, (State.temperature - 4) / 34));
+        const normTemp = typeof State.thermometerFill === 'number'
+            ? Math.max(0, Math.min(1, State.thermometerFill))
+            : Temperature && typeof Temperature.getNormalizedTemperature === 'function'
+                ? Temperature.getNormalizedTemperature()
+                : Math.max(0, Math.min(1, (State.temperature - 4) / 34));
 
         const fluidColor = isWarm ? '#f2994a' : isCool ? '#72d2f0' : '#6cc0c8';
-        const glowColor = isWarm ? '#f7c96b' : PALETTE.FOAM;
+        const glowColor = isWarm ? '#f7c96b' : isCool ? '#a3e4f7' : PALETTE.FOAM;
 
         // Thermometer glass housing
         ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
@@ -286,7 +289,7 @@
         ctx.lineTo(thermX + 7.5, tubeTop + 23);
         ctx.stroke();
 
-        // Top row: label + WARM / NORM phase pill
+        // Top row: label + WARM / COOL / NORM phase pill
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 10px "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
@@ -312,7 +315,7 @@
         ctx.textAlign = 'center';
         ctx.fillText(isWarm ? 'WARM' : isCool ? 'COOL' : 'NORM', badgeX + badgeW / 2, badgeY + 10.5);
 
-        // Bottom row: temperature value + expansion level readout
+        // Bottom row: temperature value + expansion/contraction readout
         ctx.fillStyle = glowColor;
         ctx.font = '700 16px "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
@@ -323,6 +326,11 @@
             ctx.font = '700 10px "Segoe UI", sans-serif';
             ctx.textAlign = 'right';
             ctx.fillText('+' + Math.round(exp * 100) + '% EXP', x + w - 9, y + 40, 52);
+        } else if (con > 0.04) {
+            ctx.fillStyle = '#72d2f0';
+            ctx.font = '700 10px "Segoe UI", sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('-' + Math.round(con * 100) + '% CON', x + w - 9, y + 40, 52);
         }
     }
 

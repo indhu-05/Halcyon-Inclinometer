@@ -10,7 +10,7 @@
 
     const CONFIG = Object.freeze({
         GAME_TITLE: 'Tidepool Eddy Inclinometer',
-        VERSION: '0.11.0-phase11',
+        VERSION: '0.12.0-phase12',
 
         STORAGE_KEY: 'tidepool_eddy_inclinometer_v1',
 
@@ -187,17 +187,23 @@
         }),
 
         TEMPERATURE: Object.freeze({
-            NORMAL_PHASE_DURATION: 11.0, // Seconds in baseline phase
-            WARM_PHASE_DURATION: 14.0,   // Seconds in warm expansion phase
+            NORMAL_PHASE_DURATION: 10.0, // Seconds in baseline phase between warm and cool
+            WARM_PHASE_DURATION: 13.0,   // Seconds in warm expansion phase
+            COOL_PHASE_DURATION: 13.0,   // Seconds in cool contraction phase
             WARM_TARGET_DELTA: 11.5,     // +C above level baseTemperature during warm phase
-            COOL_TARGET_DELTA: -9.0,     // Reserved hook for Phase 12 contraction
-            WARM_TRIGGER_OFFSET: 2.5,    // +C above baseline where expansion begins
-            CHANGE_RATE_PER_SEC: 1.65,   // Smooth C/s temperature drift rate
-            EXPANSION_SMOOTH_RATE: 2.4,  // Smooth transition speed between normal and expanded
-            MAX_RIG_EXPANSION: 0.14,     // +14% rig dimension scaling at full expansion
+            COOL_TARGET_DELTA: -9.5,     // -C below level baseTemperature during cool phase
+            WARM_TRIGGER_OFFSET: 2.2,    // +C above baseline where expansion begins
+            COOL_TRIGGER_OFFSET: 2.2,    // -C below baseline where contraction begins
+            CHANGE_RATE_PER_SEC: 1.55,   // Smooth C/s temperature drift rate (prevents sudden jumps)
+            EXPANSION_SMOOTH_RATE: 2.2,  // Smooth transition speed between warm, normal, and cool
+            MAX_RIG_EXPANSION: 0.14,     // +14% rig dimension scaling at full warm expansion
+            MAX_RIG_CONTRACTION: 0.12,   // -12% rig dimension scaling at full cool contraction
             MAX_PENDULUM_STRETCH: 0.18,  // +18% effective pendulum length at full expansion
+            MAX_PENDULUM_SHRINK: 0.16,   // -16% effective pendulum length at full contraction
             MAX_DAMPING_REDUCTION: 0.12, // Slightly looser swing during warm phase
-            MAX_STABILITY_OFFSET: 7.0    // Gentle <=7% cargo stability shift during peak warm phase
+            MAX_DAMPING_INCREASE: 0.18,  // Slightly stiffer/tighter damping during cool phase
+            MAX_STABILITY_OFFSET: 7.0,   // Gentle <=7% cargo stability shift during peak warm phase
+            MAX_CONTRACTION_STABILITY_OFFSET: 5.5 // Gentle <=5.5% stability shift during peak cool phase
         }),
 
         // Neat coastal visual palette (soft blue, sea green, sandy beige, natural rock)
