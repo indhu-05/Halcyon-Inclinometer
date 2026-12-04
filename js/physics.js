@@ -38,6 +38,83 @@
     }
 
     /**
+     * Smoothly accelerates toward target velocity on active axes and gently
+     * decelerates to rest when input is released.
+     * @param {{ vx: number, vy: number }} velocity
+     * @param {{ x: number, y: number }} inputAxis
+     * @param {number} accelRate - Acceleration in px/s^2
+     * @param {number} decelRate - Deceleration in px/s^2
+     * @param {number} maxSpeed - Max speed in px/s
+     * @param {number} dt - Delta time in seconds
+     */
+    function stepSmoothVelocity(velocity, inputAxis, accelRate, decelRate, maxSpeed, dt) {
+        const targetVx = inputAxis.x * maxSpeed;
+        const targetVy = inputAxis.y * maxSpeed;
+
+        // Horizontal axis
+        if (Math.abs(inputAxis.x) > 0.01) {
+            const reversingX = velocity.vx * targetVx < 0;
+            const rateX = accelRate * (reversingX ? 1.45 : 1);
+            const diffX = targetVx - velocity.vx;
+            const stepX = Math.sign(diffX) * Math.min(Math.abs(diffX), rateX * dt);
+            velocity.vx += stepX;
+        } else {
+            const decelX = Math.min(Math.abs(velocity.vx), decelRate * dt);
+            velocity.vx -= Math.sign(velocity.vx) * decelX;
+            if (Math.abs(velocity.vx) < 1.5) velocity.vx = 0;
+        }
+
+        // Vertical axis
+        if (Math.abs(inputAxis.y) > 0.01) {
+            const reversingY = velocity.vy * targetVy < 0;
+            const rateY = accelRate * (reversingY ? 1.45 : 1);
+            const diffY = targetVy - velocity.vy;
+            const stepY = Math.sign(diffY) * Math.min(Math.abs(diffY), rateY * dt);
+            velocity.vy += stepY;
+        } else {
+            const decelY = Math.min(Math.abs(velocity.vy), decelRate * dt);
+            velocity.vy -= Math.sign(velocity.vy) * decelY;
+            if (Math.abs(velocity.vy) < 1.5) velocity.vy = 0;
+        }
+
+        const speedSq = velocity.vx * velocity.vx + velocity.vy * velocity.vy;
+        if (speedSq > maxSpeed * maxSpeed) {
+            const scale = maxSpeed / Math.sqrt(speedSq);
+            velocity.vx *= scale;
+            velocity.vy *= scale;
+        }
+    }
+
+    /**
+     * Samples the vertical target coordinate along a level's winding path for a given x.
+     * Enables smooth forward/backward coastal path traversal with Left/Right controls.
+     * @param {number} x
+     * @param {Array<{ x: number, y: number }>} windingPath
+     * @returns {number|null}
+     */
+    function samplePathTargetY(x, windingPath) {
+        if (!Array.isArray(windingPath) || windingPath.length === 0) return null;
+        if (windingPath.length === 1 || x <= windingPath[0].x) return windingPath[0].y;
+
+        const last = windingPath[windingPath.length - 1];
+        if (x >= last.x) return last.y;
+
+        for (let i = 0; i < windingPath.length - 1; i++) {
+            const a = windingPath[i];
+            const b = windingPath[i + 1];
+            if (x >= a.x && x <= b.x) {
+                const span = b.x - a.x;
+                const t = span > 0.001 ? clamp((x - a.x) / span, 0, 1) : 0;
+                // Smoothstep blend for natural curved path tracking
+                const smoothT = t * t * (3 - 2 * t);
+                return lerp(a.y, b.y, smoothT);
+            }
+        }
+
+        return last.y;
+    }
+
+    /**
      * Integrates acceleration into velocity and clamps speed to MAX_SPEED.
      * @param {{ vx: number, vy: number }} velocity
      * @param {number} ax
@@ -252,7 +329,7 @@
      * @param {Object} [comInfo]
      * @returns {{ balanceStability: number, loadStability: number, balanceZone: string, instabilityWarning: number, unsafeTiltWarning: boolean }}
      */
-    function evaluateBalanceStability(rigTiltDeg, plumbBobAngleDeg, levelData, cargoState, comInfo) {
+    function evaluateBalanceStability(rigTiltDeg, plumbBobAngleDeg, levelData, cargoState, comInfo, motionInfo) {
         const P = CONFIG.PHYSICS;
         const criticalLimit = Math.max(
             22,
@@ -267,9 +344,16 @@
             : 1;
         const sensitivity = cargoState && typeof cargoState.sensitivity === 'number' ? cargoState.sensitivity : 1;
 
+        let motionStress = 1;
+        if (motionInfo) {
+            const speedRatio = clamp((motionInfo.speed || 0) / P.MAX_SPEED, 0, 1);
+            const reversing = (motionInfo.vx || 0) * (motionInfo.inputX || 0) < -18 ? 0.16 : 0;
+            motionStress = 1 + speedRatio * 0.15 + reversing;
+        }
+
         const balanceStability = clamp(100 * (1 - (excursion * weightStress) / criticalLimit), 0, 100);
         const loadStability = clamp(
-            100 * (1 - (excursion * (0.72 + sensitivity * 0.25)) / criticalLimit),
+            100 * (1 - (excursion * (0.72 + sensitivity * 0.25) * motionStress) / criticalLimit),
             0,
             100
         );
@@ -301,6 +385,8 @@
         clamp,
         lerp,
         applyWaterDrag,
+        stepSmoothVelocity,
+        samplePathTargetY,
         integrateVelocity,
         computeCargoCenterOfMass,
         updateInclinometerBalance,

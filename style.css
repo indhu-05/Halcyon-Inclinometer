@@ -149,6 +149,94 @@ body {
 }
 
 /* ==========================================================================
+   Minimal Coastal Touch Movement Controls (Left / Right)
+   ========================================================================== */
+
+.touch-controls {
+    position: absolute;
+    bottom: clamp(10px, 2vh, 18px);
+    left: clamp(10px, 2vw, 20px);
+    z-index: 15;
+    display: flex;
+    gap: 10px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+    transition: opacity 0.28s ease, transform 0.28s ease;
+    touch-action: none;
+}
+
+.touch-controls.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+}
+
+.coastal-touch-btn {
+    appearance: none;
+    border: 1.5px solid rgba(154, 209, 222, 0.45);
+    background: rgba(14, 44, 58, 0.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: var(--coastal-white);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    min-width: 82px;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(6, 22, 32, 0.36);
+    touch-action: none;
+    transition:
+        transform 0.14s ease,
+        background-color 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease;
+}
+
+.touch-arrow {
+    font-size: 0.78rem;
+    color: var(--coastal-sand);
+}
+
+@media (hover: hover) {
+    .coastal-touch-btn:hover {
+        background: rgba(31, 100, 120, 0.9);
+        border-color: var(--coastal-sand);
+        transform: translateY(-1px);
+    }
+}
+
+.coastal-touch-btn:active,
+.coastal-touch-btn.is-pressed {
+    transform: scale(0.94);
+    background: rgba(47, 133, 131, 0.94);
+    border-color: var(--coastal-sand-soft);
+    box-shadow: 0 3px 10px rgba(6, 22, 32, 0.48);
+}
+
+.coastal-touch-btn:focus-visible {
+    outline: 2px solid var(--coastal-brass);
+    outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+    .coastal-touch-btn {
+        min-width: 74px;
+        height: 46px;
+        padding: 0 12px;
+        font-size: 0.82rem;
+    }
+}
+
+/* ==========================================================================
    Main Menu Overlay & Shell
    ========================================================================== */
 

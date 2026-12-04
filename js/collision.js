@@ -42,11 +42,16 @@
      * @param {{ x: number, y: number, vx: number, vy: number, radius: number }} entity
      */
     function clampEntityToTidepool(entity) {
-        const cliffMargin = 42;
-        const minX = entity.radius + cliffMargin;
-        const maxX = CONFIG.CANVAS.LOGICAL_WIDTH - entity.radius - cliffMargin;
-        const minY = CONFIG.ENVIRONMENT.WATER_SURFACE_Y + entity.radius;
-        const maxY = CONFIG.ENVIRONMENT.SEABED_Y - entity.radius;
+        const scale = typeof entity.spriteScale === 'number' ? entity.spriteScale : 1;
+        const cliffMargin = 46;
+        const horizExtent = Math.max(entity.radius, 36 * scale);
+        const topExtent = Math.max(entity.radius, 32 * scale);
+        const bottomExtent = Math.max(entity.radius, 22 * scale);
+
+        const minX = horizExtent + cliffMargin;
+        const maxX = CONFIG.CANVAS.LOGICAL_WIDTH - horizExtent - cliffMargin;
+        const minY = CONFIG.ENVIRONMENT.WATER_SURFACE_Y + topExtent;
+        const maxY = CONFIG.ENVIRONMENT.SEABED_Y - bottomExtent;
 
         if (entity.x < minX) {
             entity.x = minX;

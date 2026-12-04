@@ -17,6 +17,30 @@
                 Your browser does not support the HTML5 Canvas element.
             </canvas>
 
+            <!-- Minimal Coastal Touch Controls (Left / Right Path Movement) -->
+            <div id="touch-controls" class="touch-controls" aria-hidden="true">
+                <button
+                    type="button"
+                    id="btn-touch-left"
+                    class="coastal-touch-btn"
+                    data-dir="left"
+                    aria-label="Move Backward Left"
+                >
+                    <span class="touch-arrow" aria-hidden="true">&#9664;</span>
+                    <span class="touch-label">Left</span>
+                </button>
+                <button
+                    type="button"
+                    id="btn-touch-right"
+                    class="coastal-touch-btn"
+                    data-dir="right"
+                    aria-label="Move Forward Right"
+                >
+                    <span class="touch-label">Right</span>
+                    <span class="touch-arrow" aria-hidden="true">&#9654;</span>
+                </button>
+            </div>
+
             <!-- Compact In-Game Navigation Controls (visible during gameplay/paused) -->
             <div id="gameplay-controls" class="gameplay-controls" aria-hidden="true">
                 <button

@@ -144,6 +144,8 @@
             this.bobPhase = 0;
             this.facing = 1;
             warningCooldown = 0;
+            characterSprite.stridePhase = 0;
+            characterSprite.moveIntensity = 0;
             State.balance = 0;
             State.plumbBobAngle = 0;
             State.plumbBobAngularVelocity = 0;
@@ -178,6 +180,21 @@
             State.cargo.comX = comInfo.comX;
             State.cargo.comY = comInfo.comY;
 
+            const isTerminalState =
+                State.gameStatus === CONFIG.STATUS.LEVEL_COMPLETE ||
+                State.gameStatus === CONFIG.STATUS.GAME_OVER ||
+                State.gameStatus === CONFIG.STATUS.VICTORY;
+
+            if (isTerminalState) {
+                this.vx = 0;
+                this.vy = 0;
+                characterSprite.vx = 0;
+                characterSprite.vy = 0;
+                rigSprite.vx = 0;
+                rigSprite.vy = 0;
+                return;
+            }
+
             if (State.gameStatus === CONFIG.STATUS.PLAYING) {
                 if (Math.abs(inputAxis.x) > 0.1) {
                     this.facing = inputAxis.x > 0 ? 1 : -1;
@@ -186,11 +203,22 @@
                 const prevVx = this.vx;
                 const prevBalance = State.balance;
 
-                // Heavier cargo slightly increases fluid inertia
+                // Smooth acceleration & deceleration modulated by cargo mass
                 const massAccelScale = 1 / (1 + Math.max(0, comInfo.weightRatio - 0.5) * 0.12);
-                const accel = CONFIG.PHYSICS.THRUST_ACCEL * massAccelScale;
-                Physics.integrateVelocity(this, inputAxis.x * accel, inputAxis.y * accel, dt);
-                Physics.applyWaterDrag(this, dt);
+                const accelRate = 640 * massAccelScale;
+                const decelRate = 480;
+                const maxSpeed = CONFIG.PHYSICS.MAX_SPEED * (1 / (1 + Math.max(0, comInfo.weightRatio - 0.6) * 0.08));
+
+                // Gentle path-following elevation assist when moving horizontally without vertical input
+                const effectiveAxis = { x: inputAxis.x, y: inputAxis.y };
+                if (Math.abs(inputAxis.x) > 0.05 && Math.abs(inputAxis.y) < 0.05 && levelData) {
+                    const pathY = Physics.samplePathTargetY(this.x, levelData.windingPath);
+                    if (typeof pathY === 'number') {
+                        effectiveAxis.y = Physics.clamp((pathY - this.y) / 48, -0.65, 0.65);
+                    }
+                }
+
+                Physics.stepSmoothVelocity(this, effectiveAxis, accelRate, decelRate, maxSpeed, dt);
 
                 this.x += this.vx * dt;
                 this.y += this.vy * dt;
@@ -228,12 +256,14 @@
                 const rigTiltRate = dt > 0 ? (State.balance - prevBalance) / dt : 0;
                 Physics.stepPendulumPhysics(State, horizontalAccel, rigTiltRate, dt, comInfo);
 
+                const speed = Math.hypot(this.vx, this.vy);
                 const stabilityInfo = Physics.evaluateBalanceStability(
                     State.balance,
                     State.plumbBobAngle,
                     levelData,
                     State.cargo,
-                    comInfo
+                    comInfo,
+                    { speed: speed, vx: this.vx, inputX: inputAxis.x }
                 );
 
                 const wasUnsafe = State.unsafeTiltWarning;

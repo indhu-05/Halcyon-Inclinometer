@@ -113,10 +113,19 @@
             this.blinkTimer = 2.4;
             this.isBlinking = false;
             this.armReach = 18;
+            this.stridePhase = 0;
+            this.moveIntensity = 0;
         }
 
         update(dt) {
             super.update(dt);
+            const speed = Math.hypot(this.vx || 0, this.vy || 0);
+            const targetIntensity = Math.min(1, speed / CONFIG.PHYSICS.MAX_SPEED);
+            this.moveIntensity += (targetIntensity - this.moveIntensity) * Math.min(1, dt * 10);
+            if (this.moveIntensity > 0.01) {
+                this.stridePhase += dt * (3.0 + this.moveIntensity * 10.0);
+            }
+
             this.blinkTimer -= dt;
             if (this.blinkTimer <= 0) {
                 if (this.isBlinking) {
@@ -133,6 +142,12 @@
             const { PALETTE } = CONFIG;
             const breath = Math.sin(this.idleTime * 2.4) * 1.3;
             const headBob = Math.sin(this.idleTime * 2.4 - 0.5) * 0.9;
+            const moveAmp = this.moveIntensity;
+            const stride = Math.sin(this.stridePhase) * 4.4 * moveAmp;
+            const liftL = Math.max(0, Math.cos(this.stridePhase)) * 2.3 * moveAmp;
+            const liftR = Math.max(0, -Math.cos(this.stridePhase)) * 2.3 * moveAmp;
+            const strideBounce = Math.abs(Math.sin(this.stridePhase)) * 1.4 * moveAmp;
+            const pushLean = moveAmp * 0.065;
 
             this.withTransform(ctx, function (c) {
                 c.lineJoin = 'round';
@@ -141,25 +156,31 @@
                 // Soft path contact shadow beneath Eddy
                 c.fillStyle = 'rgba(8, 28, 38, 0.28)';
                 c.beginPath();
-                c.ellipse(0, 20, 14, 4.5, 0, 0, Math.PI * 2);
+                c.ellipse(0, 20, 14 + moveAmp * 1.8, 4.5, 0, 0, Math.PI * 2);
                 c.fill();
 
-                // Coastal boots
+                // Coastal boots with smooth alternating stride
                 c.fillStyle = '#2c4147';
                 c.strokeStyle = OUTLINE_COLOR;
                 c.lineWidth = 1.6;
                 c.beginPath();
-                c.ellipse(-4.5, 17.5, 4.8, 3.2, 0, 0, Math.PI * 2);
-                c.ellipse(4.5, 17.5, 4.8, 3.2, 0, 0, Math.PI * 2);
+                c.ellipse(-4.5 - stride, 17.5 - liftL, 4.8, 3.2, 0, 0, Math.PI * 2);
+                c.ellipse(4.5 + stride, 17.5 - liftR, 4.8, 3.2, 0, 0, Math.PI * 2);
                 c.fill();
                 c.stroke();
 
-                // Sea-green expedition trousers
+                // Sea-green expedition trousers tracking boot stride
                 c.fillStyle = '#2d6d71';
-                c.fillRect(-7, 9, 5.5, 8);
-                c.fillRect(1.5, 9, 5.5, 8);
-                c.strokeRect(-7, 9, 5.5, 8);
-                c.strokeRect(1.5, 9, 5.5, 8);
+                c.fillRect(-7 - stride * 0.6, 9 - liftL * 0.4, 5.5, 8);
+                c.fillRect(1.5 + stride * 0.6, 9 - liftR * 0.4, 5.5, 8);
+                c.strokeRect(-7 - stride * 0.6, 9 - liftL * 0.4, 5.5, 8);
+                c.strokeRect(1.5 + stride * 0.6, 9 - liftR * 0.4, 5.5, 8);
+
+                // Upper body with gentle forward push lean & stride bounce
+                c.save();
+                c.translate(0, 9 - strideBounce);
+                c.rotate(pushLean);
+                c.translate(0, -9);
 
                 // Warm amber-sand coastal slicker coat
                 c.fillStyle = '#e4a74e';
@@ -276,6 +297,8 @@
                 c.arc(this.armReach, -1.5, 2.8, 0, Math.PI * 2);
                 c.fill();
                 c.stroke();
+
+                c.restore();
             });
         }
     }

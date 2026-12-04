@@ -12,6 +12,7 @@
 
     let overlayEl = null;
     let gameplayControlsEl = null;
+    let touchControlsEl = null;
     let levelGridEl = null;
     let playLevelTagEl = null;
     let unlockedCounterEl = null;
@@ -228,6 +229,7 @@
     function syncOverlayWithStatus() {
         const isMenu = State.gameStatus === CONFIG.STATUS.MENU;
         const isPaused = State.gameStatus === CONFIG.STATUS.PAUSED;
+        const isPlaying = State.gameStatus === CONFIG.STATUS.PLAYING;
 
         if (overlayEl) {
             overlayEl.classList.toggle('is-active', isMenu);
@@ -237,6 +239,15 @@
         if (gameplayControlsEl) {
             gameplayControlsEl.classList.toggle('is-visible', !isMenu);
             gameplayControlsEl.setAttribute('aria-hidden', String(isMenu));
+        }
+
+        if (touchControlsEl) {
+            touchControlsEl.classList.toggle('is-visible', isPlaying);
+            touchControlsEl.setAttribute('aria-hidden', String(!isPlaying));
+        }
+
+        if (!isPlaying && Tidepool.Input && typeof Tidepool.Input.clearInputs === 'function') {
+            Tidepool.Input.clearInputs();
         }
 
         if (pauseBtnEl) {
@@ -309,6 +320,7 @@
     function init() {
         overlayEl = global.document.getElementById('menu-overlay');
         gameplayControlsEl = global.document.getElementById('gameplay-controls');
+        touchControlsEl = global.document.getElementById('touch-controls');
         levelGridEl = global.document.getElementById('level-grid');
         playLevelTagEl = global.document.getElementById('play-level-tag');
         unlockedCounterEl = global.document.getElementById('unlocked-counter');

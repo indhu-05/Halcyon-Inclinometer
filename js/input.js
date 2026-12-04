@@ -1,8 +1,8 @@
 /**
  * input.js
- * Keyboard, pointer, and touch-safe input controller for Tidepool Eddy Inclinometer.
- * Coordinates menu navigation shortcuts and gameplay controls while preventing
- * unwanted browser scrolling, zoom gestures, and touch interference.
+ * Keyboard, pointer, and mobile touch control system for Tidepool Eddy Inclinometer.
+ * Supports Arrow keys, WASD, Left/Right touch buttons, pause/resume shortcuts,
+ * and movement lock when paused or completed.
  */
 (function (global) {
     'use strict';
@@ -11,6 +11,9 @@
     const { CONFIG, State, StateActions } = Tidepool;
 
     const pressedKeys = new Set();
+    const touchState = { left: false, right: false };
+    let leftBtnEl = null;
+    let rightBtnEl = null;
     let initialized = false;
 
     const PREVENT_DEFAULT_KEYS = new Set([
@@ -33,6 +36,17 @@
     }
 
     /**
+     * Clears all active keyboard and touch directional inputs (used on pause/menu/blur).
+     */
+    function clearInputs() {
+        pressedKeys.clear();
+        touchState.left = false;
+        touchState.right = false;
+        if (leftBtnEl) leftBtnEl.classList.remove('is-pressed');
+        if (rightBtnEl) rightBtnEl.classList.remove('is-pressed');
+    }
+
+    /**
      * Toggles between READY/PAUSED and PLAYING states.
      */
     function togglePlayPause() {
@@ -40,6 +54,7 @@
             StateActions.setGameStatus(CONFIG.STATUS.PLAYING);
             syncMenuUI();
         } else if (State.gameStatus === CONFIG.STATUS.PLAYING) {
+            clearInputs();
             StateActions.setGameStatus(CONFIG.STATUS.PAUSED);
             syncMenuUI();
         }
@@ -49,6 +64,7 @@
      * Resets the current active level back to READY state.
      */
     function handleReset() {
+        clearInputs();
         const currentLevel = State.level || 1;
         StateActions.resetGameState(CONFIG.STATUS.READY);
         if (Tidepool.Levels && typeof Tidepool.Levels.loadLevel === 'function') {
@@ -82,6 +98,7 @@
                 togglePlayPause();
             } else if (event.code === 'KeyP' || event.code === 'Escape') {
                 if (State.gameStatus === CONFIG.STATUS.PLAYING) {
+                    clearInputs();
                     StateActions.setGameStatus(CONFIG.STATUS.PAUSED);
                     syncMenuUI();
                 } else if (State.gameStatus === CONFIG.STATUS.PAUSED) {
@@ -91,11 +108,14 @@
             } else if (event.code === 'KeyR') {
                 handleReset();
             } else if (event.code === 'KeyM' && Tidepool.Menu) {
+                clearInputs();
                 Tidepool.Menu.openMainMenu();
             }
         }
 
-        pressedKeys.add(event.code);
+        if (State.gameStatus === CONFIG.STATUS.PLAYING) {
+            pressedKeys.add(event.code);
+        }
     }
 
     function onKeyUp(event) {
@@ -103,7 +123,7 @@
     }
 
     function onBlur() {
-        pressedKeys.clear();
+        clearInputs();
     }
 
     function onCanvasPointerDown(event) {
@@ -138,17 +158,71 @@
     }
 
     /**
-     * Binds keyboard, pointer, and scroll/touch guard listeners once.
+     * Binds touch-safe pointer press/release handlers to a touch direction button.
+     * @param {HTMLElement|null} btn
+     * @param {'left'|'right'} dir
+     */
+    function bindTouchDirectionButton(btn, dir) {
+        if (!btn) return;
+
+        const activate = function (event) {
+            event.preventDefault();
+            if (Tidepool.Audio) {
+                Tidepool.Audio.unlockFromGesture();
+            }
+            if (State.gameStatus !== CONFIG.STATUS.PLAYING) return;
+            touchState[dir] = true;
+            btn.classList.add('is-pressed');
+        };
+
+        const deactivate = function (event) {
+            if (event && typeof event.preventDefault === 'function' && event.type !== 'pointerleave') {
+                event.preventDefault();
+            }
+            touchState[dir] = false;
+            btn.classList.remove('is-pressed');
+        };
+
+        btn.addEventListener('pointerdown', activate);
+        btn.addEventListener('pointerup', deactivate);
+        btn.addEventListener('pointercancel', deactivate);
+        btn.addEventListener('pointerleave', deactivate);
+        btn.addEventListener('touchstart', preventBrowserGesture, { passive: false });
+        btn.addEventListener('touchmove', preventBrowserGesture, { passive: false });
+        btn.addEventListener('touchend', deactivate, { passive: false });
+        btn.addEventListener('contextmenu', preventBrowserGesture);
+    }
+
+    /**
+     * Programmatically sets touch direction state (useful for testing or accessibility).
+     * @param {'left'|'right'} dir
+     * @param {boolean} active
+     */
+    function setTouchDirection(dir, active) {
+        if (dir !== 'left' && dir !== 'right') return;
+        touchState[dir] = Boolean(active) && State.gameStatus === CONFIG.STATUS.PLAYING;
+        const btn = dir === 'left' ? leftBtnEl : rightBtnEl;
+        if (btn) btn.classList.toggle('is-pressed', touchState[dir]);
+    }
+
+    /**
+     * Binds keyboard, pointer, touch button, and scroll/touch guard listeners once.
      * @param {HTMLCanvasElement} canvas
      */
     function init(canvas) {
         if (initialized) return;
         initialized = true;
 
+        leftBtnEl = global.document.getElementById('btn-touch-left');
+        rightBtnEl = global.document.getElementById('btn-touch-right');
+
         global.addEventListener('keydown', onKeyDown, { passive: false });
         global.addEventListener('keyup', onKeyUp);
         global.addEventListener('blur', onBlur);
         global.addEventListener('wheel', onWheel, { passive: false });
+
+        bindTouchDirectionButton(leftBtnEl, 'left');
+        bindTouchDirectionButton(rightBtnEl, 'right');
 
         if (canvas) {
             canvas.addEventListener('pointerdown', onCanvasPointerDown);
@@ -161,7 +235,8 @@
     }
 
     /**
-     * Returns a normalized 2D movement vector from active directional keys.
+     * Returns a normalized 2D movement vector from keyboard and touch controls.
+     * Always returns { x: 0, y: 0 } when paused, in menu, ready, or completed.
      * @returns {{ x: number, y: number }}
      */
     function getMovementVector() {
@@ -172,8 +247,8 @@
         let x = 0;
         let y = 0;
 
-        if (pressedKeys.has('ArrowLeft') || pressedKeys.has('KeyA')) x -= 1;
-        if (pressedKeys.has('ArrowRight') || pressedKeys.has('KeyD')) x += 1;
+        if (pressedKeys.has('ArrowLeft') || pressedKeys.has('KeyA') || touchState.left) x -= 1;
+        if (pressedKeys.has('ArrowRight') || pressedKeys.has('KeyD') || touchState.right) x += 1;
         if (pressedKeys.has('ArrowUp') || pressedKeys.has('KeyW')) y -= 1;
         if (pressedKeys.has('ArrowDown') || pressedKeys.has('KeyS')) y += 1;
 
@@ -198,6 +273,8 @@
     Tidepool.Input = {
         init,
         getMovementVector,
+        setTouchDirection,
+        clearInputs,
         isKeyDown
     };
 })(window);
