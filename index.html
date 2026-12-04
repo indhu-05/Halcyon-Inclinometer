@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tidepool Eddy Inclinometer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main class="viewport-shell" aria-label="Tidepool Eddy Inclinometer Game Viewport">
+        <div class="canvas-frame">
+            <canvas
+                id="game-canvas"
+                aria-label="Tidepool Eddy Inclinometer Canvas"
+                tabindex="0"
+            >
+                Your browser does not support the HTML5 Canvas element.
+            </canvas>
+        </div>
+    </main>
+
+    <!-- Core Game Modules (Dependency Order) -->
+    <script defer src="js/config.js"></script>
+    <script defer src="js/state.js"></script>
+    <script defer src="js/levels.js"></script>
+    <script defer src="js/physics.js"></script>
+    <script defer src="js/collision.js"></script>
+    <script defer src="js/player.js"></script>
+    <script defer src="js/input.js"></script>
+    <script defer src="js/hud.js"></script>
+    <script defer src="js/gameLoop.js"></script>
+    <script defer src="js/init.js"></script>
+</body>
+</html>
