@@ -10,7 +10,7 @@
 
     const CONFIG = Object.freeze({
         GAME_TITLE: 'Tidepool Eddy Inclinometer',
-        VERSION: '0.10.0-phase10',
+        VERSION: '0.11.0-phase11',
 
         STORAGE_KEY: 'tidepool_eddy_inclinometer_v1',
 
@@ -176,7 +176,7 @@
             HITBOX_HEIGHT: 62
         }),
 
-        // Environmental & inclinometer thresholds
+        // Environmental & temperature expansion thresholds (Phase 12 contraction ready)
         ENVIRONMENT: Object.freeze({
             DEFAULT_TEMPERATURE: 18.5, // Celsius
             MIN_TEMPERATURE: 4.0,
@@ -184,6 +184,20 @@
             DEFAULT_TIDE_TIMER: 90,    // Seconds
             WATER_SURFACE_Y: 112,
             SEABED_Y: 642
+        }),
+
+        TEMPERATURE: Object.freeze({
+            NORMAL_PHASE_DURATION: 11.0, // Seconds in baseline phase
+            WARM_PHASE_DURATION: 14.0,   // Seconds in warm expansion phase
+            WARM_TARGET_DELTA: 11.5,     // +C above level baseTemperature during warm phase
+            COOL_TARGET_DELTA: -9.0,     // Reserved hook for Phase 12 contraction
+            WARM_TRIGGER_OFFSET: 2.5,    // +C above baseline where expansion begins
+            CHANGE_RATE_PER_SEC: 1.65,   // Smooth C/s temperature drift rate
+            EXPANSION_SMOOTH_RATE: 2.4,  // Smooth transition speed between normal and expanded
+            MAX_RIG_EXPANSION: 0.14,     // +14% rig dimension scaling at full expansion
+            MAX_PENDULUM_STRETCH: 0.18,  // +18% effective pendulum length at full expansion
+            MAX_DAMPING_REDUCTION: 0.12, // Slightly looser swing during warm phase
+            MAX_STABILITY_OFFSET: 7.0    // Gentle <=7% cargo stability shift during peak warm phase
         }),
 
         // Neat coastal visual palette (soft blue, sea green, sandy beige, natural rock)

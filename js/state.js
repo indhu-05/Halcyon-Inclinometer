@@ -149,6 +149,14 @@
                 comY: 0.25
             },
             temperature: CONFIG.ENVIRONMENT.DEFAULT_TEMPERATURE,
+            thermalPhase: 'normal', // 'normal' | 'warm' | 'cool' (Phase 12 contraction ready)
+            thermalPhaseTimer: 0,
+            expansionLevel: 0, // 0..1 warm expansion intensity
+            thermalFactor: 0, // -1..+1 signed factor (+ = expansion, - = Phase 12 contraction)
+            rigScaleMultiplier: 1,
+            pendulumLengthMultiplier: 1,
+            thermalDampingFactor: 1,
+            thermalStabilityOffset: 0,
             tideTimer: CONFIG.ENVIRONMENT.DEFAULT_TIDE_TIMER,
             gameStatus: CONFIG.STATUS.MENU,
 
@@ -231,6 +239,14 @@
         };
         GameState.cargo = Object.assign({}, fresh.cargo);
         GameState.temperature = fresh.temperature;
+        GameState.thermalPhase = fresh.thermalPhase;
+        GameState.thermalPhaseTimer = fresh.thermalPhaseTimer;
+        GameState.expansionLevel = fresh.expansionLevel;
+        GameState.thermalFactor = fresh.thermalFactor;
+        GameState.rigScaleMultiplier = fresh.rigScaleMultiplier;
+        GameState.pendulumLengthMultiplier = fresh.pendulumLengthMultiplier;
+        GameState.thermalDampingFactor = fresh.thermalDampingFactor;
+        GameState.thermalStabilityOffset = fresh.thermalStabilityOffset;
         GameState.tideTimer = fresh.tideTimer;
         GameState.gameStatus = targetStatus || CONFIG.STATUS.READY;
         GameState.transition.previousStatus = GameState.gameStatus;

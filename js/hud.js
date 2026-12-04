@@ -8,7 +8,7 @@
     'use strict';
 
     const Tidepool = (global.Tidepool = global.Tidepool || {});
-    const { CONFIG, State, Levels } = Tidepool;
+    const { CONFIG, State, Levels, Temperature } = Tidepool;
 
     /**
      * Traces a rounded rectangle path with fallback for older Canvas 2D contexts.
@@ -211,6 +211,119 @@
         ctx.fillText('LOAD ' + loadPct + '%', x + w - 12, y + 18);
 
         drawStabilityBar(ctx, x + 12, y + 31, w - 24, 9, loadPct, loadColor);
+    }
+
+    /**
+     * Renders the visual thermometer, current temperature, and warm-phase indicator.
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {number} x
+     * @param {number} y
+     * @param {number} w
+     * @param {number} h
+     */
+    function renderTemperatureGauge(ctx, x, y, w, h) {
+        const { PALETTE } = CONFIG;
+        const exp = State.expansionLevel || 0;
+        const isWarm = State.thermalPhase === 'warm' || exp > 0.25;
+        const isCool = State.thermalPhase === 'cool' || (State.thermalFactor || 0) < -0.25;
+
+        const border = isWarm
+            ? 'rgba(242, 153, 74, 0.78)'
+            : isCool
+                ? 'rgba(110, 196, 232, 0.78)'
+                : PALETTE.HUD_BORDER;
+
+        drawPanel(ctx, x, y, w, h, border, isWarm ? 1.8 : 1.5);
+
+        // Visual Thermometer (bulb + column)
+        const thermX = x + 17;
+        const tubeW = 6;
+        const tubeTop = y + 9;
+        const tubeH = 26;
+        const bulbY = tubeTop + tubeH + 4;
+        const bulbR = 5.5;
+
+        const normTemp = Temperature && typeof Temperature.getNormalizedTemperature === 'function'
+            ? Temperature.getNormalizedTemperature()
+            : Math.max(0, Math.min(1, (State.temperature - 4) / 34));
+
+        const fluidColor = isWarm ? '#f2994a' : isCool ? '#72d2f0' : '#6cc0c8';
+        const glowColor = isWarm ? '#f7c96b' : PALETTE.FOAM;
+
+        // Thermometer glass housing
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.strokeStyle = 'rgba(190, 219, 227, 0.55)';
+        ctx.lineWidth = 1.2;
+        traceRoundedRect(ctx, thermX - tubeW / 2, tubeTop, tubeW, tubeH + 2, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(thermX, bulbY, bulbR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Mercury / thermal fluid column
+        const fillH = Math.max(3, tubeH * normTemp);
+        const fillTop = tubeTop + tubeH - fillH;
+        ctx.fillStyle = fluidColor;
+        traceRoundedRect(ctx, thermX - (tubeW - 2) / 2, fillTop, tubeW - 2, fillH + 3, 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(thermX, bulbY, bulbR - 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle thermometer scale ticks
+        ctx.strokeStyle = 'rgba(190, 219, 227, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(thermX + 4.5, tubeTop + 5);
+        ctx.lineTo(thermX + 7.5, tubeTop + 5);
+        ctx.moveTo(thermX + 4.5, tubeTop + 14);
+        ctx.lineTo(thermX + 7.5, tubeTop + 14);
+        ctx.moveTo(thermX + 4.5, tubeTop + 23);
+        ctx.lineTo(thermX + 7.5, tubeTop + 23);
+        ctx.stroke();
+
+        // Top row: label + WARM / NORM phase pill
+        ctx.fillStyle = PALETTE.TEXT_MUTED;
+        ctx.font = '600 10px "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('TEMP', x + 31, y + 18);
+
+        const badgeW = 46;
+        const badgeH = 15;
+        const badgeX = x + w - badgeW - 9;
+        const badgeY = y + 7;
+        ctx.fillStyle = isWarm
+            ? 'rgba(242, 153, 74, 0.25)'
+            : isCool
+                ? 'rgba(114, 210, 240, 0.24)'
+                : 'rgba(154, 209, 222, 0.14)';
+        ctx.strokeStyle = isWarm ? '#f7c96b' : isCool ? '#72d2f0' : 'rgba(154, 209, 222, 0.35)';
+        ctx.lineWidth = 1;
+        traceRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 999);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isWarm ? '#f7c96b' : isCool ? '#a3e4f7' : PALETTE.TEXT_MUTED;
+        ctx.font = '700 9px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(isWarm ? 'WARM' : isCool ? 'COOL' : 'NORM', badgeX + badgeW / 2, badgeY + 10.5);
+
+        // Bottom row: temperature value + expansion level readout
+        ctx.fillStyle = glowColor;
+        ctx.font = '700 16px "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(State.temperature.toFixed(1) + '\u00B0C', x + 31, y + 41, 74);
+
+        if (exp > 0.04) {
+            ctx.fillStyle = '#f7c96b';
+            ctx.font = '700 10px "Segoe UI", sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('+' + Math.round(exp * 100) + '% EXP', x + w - 9, y + 40, 52);
+        }
     }
 
     /**
@@ -462,57 +575,51 @@
         ctx.globalAlpha = hudAlpha;
 
         // 1. Score panel
-        drawPanel(ctx, 20, topY, 116, panelH);
+        drawPanel(ctx, 20, topY, 112, panelH);
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 10px "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
         ctx.fillText('SCORE', 30, topY + 18);
         ctx.fillStyle = PALETTE.TEXT_LIGHT;
         ctx.font = '700 19px "Segoe UI", sans-serif';
-        ctx.fillText(String(State.score).padStart(5, '0'), 30, topY + 41, 96);
+        ctx.fillText(String(State.score).padStart(5, '0'), 30, topY + 41, 92);
 
         // 2. Level panel
-        drawPanel(ctx, 146, topY, 214, panelH);
+        drawPanel(ctx, 142, topY, 196, panelH);
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 10px "Segoe UI", sans-serif';
-        ctx.fillText('LEVEL ' + State.level + ' / ' + Levels.getTotalLevels(), 156, topY + 18);
+        ctx.fillText('LEVEL ' + State.level + ' / ' + Levels.getTotalLevels(), 152, topY + 18);
         ctx.fillStyle = PALETTE.TEXT_LIGHT;
         ctx.font = '700 15px "Segoe UI", sans-serif';
-        ctx.fillText(levelData.name, 156, topY + 40, 194);
+        ctx.fillText(levelData.name, 152, topY + 40, 176);
 
         // 3. Balance Meter & Tilt Angle
-        renderBalanceGauge(ctx, 370, topY, 260, panelH);
+        renderBalanceGauge(ctx, 348, topY, 252, panelH);
 
         // 4. Cargo Weight & Load Stability
-        renderCargoGauge(ctx, 640, topY, 236, panelH);
+        renderCargoGauge(ctx, 610, topY, 232, panelH);
 
-        // 5. Water Temperature panel
-        drawPanel(ctx, 886, topY, 126, panelH);
+        // 5. Visual Thermometer & Warm-Phase Expansion Indicator
+        renderTemperatureGauge(ctx, 852, topY, 168, panelH);
+
+        // 6. Tide Timer panel
+        drawPanel(ctx, 1030, topY, 118, panelH);
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 10px "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('WATER TEMP', 896, topY + 18);
-        ctx.fillStyle = PALETTE.FOAM;
-        ctx.font = '700 17px "Segoe UI", sans-serif';
-        ctx.fillText(State.temperature.toFixed(1) + ' \u00B0C', 896, topY + 41, 106);
-
-        // 6. Tide Timer panel
-        drawPanel(ctx, 1022, topY, 124, panelH);
-        ctx.fillStyle = PALETTE.TEXT_MUTED;
-        ctx.font = '600 10px "Segoe UI", sans-serif';
-        ctx.fillText('TIDE TIMER', 1032, topY + 18);
+        ctx.fillText('TIDE TIMER', 1040, topY + 18);
         ctx.fillStyle = PALETTE.BRASS;
         ctx.font = '700 17px "Segoe UI", sans-serif';
-        ctx.fillText(formatTideTime(State.tideTimer), 1032, topY + 41, 104);
+        ctx.fillText(formatTideTime(State.tideTimer), 1040, topY + 41, 98);
 
         // 7. Game Status badge
-        drawPanel(ctx, 1156, topY, 104, panelH);
+        drawPanel(ctx, 1158, topY, 102, panelH);
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 10px "Segoe UI", sans-serif';
-        ctx.fillText('STATUS', 1166, topY + 18);
+        ctx.fillText('STATUS', 1168, topY + 18);
         ctx.fillStyle = State.gameStatus === CONFIG.STATUS.PLAYING ? '#8de99b' : PALETTE.TEXT_LIGHT;
         ctx.font = '700 13px "Segoe UI", sans-serif';
-        ctx.fillText(State.gameStatus.toUpperCase().replace('_', ' '), 1166, topY + 40, 84);
+        ctx.fillText(State.gameStatus.toUpperCase().replace('_', ' '), 1168, topY + 40, 82);
 
         // 8. Route Progress, Unsafe Cargo Tilt Warning Pill & Modal Overlays
         renderRouteProgressPill(ctx);

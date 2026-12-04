@@ -278,10 +278,11 @@
         if (dt <= 0) return;
 
         const P = CONFIG.PHYSICS;
-        const gOverL = P.PENDULUM_GRAVITY / P.PENDULUM_LENGTH;
-        const damping = P.PENDULUM_DAMPING;
+        const effectiveLength = P.PENDULUM_LENGTH * (state.pendulumLengthMultiplier || 1);
+        const gOverL = P.PENDULUM_GRAVITY / effectiveLength;
+        const damping = P.PENDULUM_DAMPING * (state.thermalDampingFactor || 1);
         const maxRad = P.PENDULUM_MAX_DEG * DEG_TO_RAD;
-        const inertiaFactor = comInfo ? comInfo.inertiaFactor : 1;
+        const inertiaFactor = (comInfo ? comInfo.inertiaFactor : 1) * (1 + (state.expansionLevel || 0) * 0.1);
 
         // Subtle pendulum shift induced by asymmetric/heavy cargo imbalance
         const cargoImbalanceTorque = comInfo
@@ -330,17 +331,18 @@
      * @param {Object} [comInfo]
      * @returns {{ targetRigTiltDeg: number, effectivePendulumAccel: number }}
      */
-    function computePathTiltAndForces(pathSample, pathSpeed, pathAccel, levelData, time, comInfo) {
+    function computePathTiltAndForces(pathSample, pathSpeed, pathAccel, levelData, time, comInfo, expansionLevel) {
         const maxTilt = CONFIG.PHYSICS.MAX_TILT_DEG;
         const difficulty = levelData && typeof levelData.difficulty === 'number' ? levelData.difficulty : 1;
         const speedRatio = clamp(Math.abs(pathSpeed) / CONFIG.PHYSICS.MAX_SPEED, 0, 1);
+        const expLevel = typeof expansionLevel === 'number' ? expansionLevel : 0;
 
         // 1. Slope tilt along uphill/downhill segments
         const slopeDeg = pathSample ? clamp(pathSample.slopeDeg * 0.58, -24, 24) : 0;
 
         // 2. Sharp switchback turn lean & centrifugal pendulum kick
         const curvature = pathSample ? pathSample.curvature : 0;
-        const turnLeanDeg = clamp(curvature * pathSpeed * 1.45, -18, 18);
+        const turnLeanDeg = clamp(curvature * pathSpeed * (1.45 + expLevel * 0.16), -18, 18);
         const turnCentrifugalAccel = curvature * pathSpeed * Math.abs(pathSpeed) * 0.095;
 
         // 3. Uneven terrain cobblestone bumps (strongest when moving over rough spans)
@@ -352,10 +354,10 @@
         const bumpTilt = bumpWave * clamp(speedRatio + 0.1, 0.1, 1.0);
         const bumpAccelKick = Math.cos(dist * 0.17) * roughness * speedRatio * 140;
 
-        // 4. Cargo load bias, CoM overturning moment & velocity lean
+        // 4. Cargo load bias, CoM overturning moment & velocity lean (amplified mildly by thermal expansion)
         const loadBias = comInfo ? comInfo.loadTiltBiasDeg : 0;
         const loadMoment = comInfo ? comInfo.momentDeg : 0;
-        const weightAmplify = comInfo ? 1 + comInfo.comY * comInfo.weightRatio * 0.22 : 1;
+        const weightAmplify = (comInfo ? 1 + comInfo.comY * comInfo.weightRatio * 0.22 : 1) * (1 + expLevel * 0.09);
         const velocityLean = clamp((pathSpeed * (pathSample ? pathSample.tangentX : 1)) / CONFIG.PHYSICS.MAX_SPEED, -1, 1) * 7.2;
         const gentleSwell = Math.sin(time * 1.8) * 1.1;
 

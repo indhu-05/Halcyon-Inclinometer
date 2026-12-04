@@ -658,6 +658,14 @@
         State.level = levelData.id;
         State.tideTimer = levelData.tideDuration;
         State.temperature = levelData.baseTemperature;
+        State.thermalPhase = 'normal';
+        State.thermalPhaseTimer = 0;
+        State.expansionLevel = 0;
+        State.thermalFactor = 0;
+        State.rigScaleMultiplier = 1;
+        State.pendulumLengthMultiplier = 1;
+        State.thermalDampingFactor = 1;
+        State.thermalStabilityOffset = 0;
         State.pathDistance = 0;
         State.pathTotalDistance = levelData.route.totalLength;
         State.pathDistanceMeters = 0;

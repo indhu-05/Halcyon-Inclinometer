@@ -83,16 +83,18 @@
             characterSprite.setPosition(pos.x - 24 * s * this.facing + shakeAmp, pos.y + bob * 0.65);
             characterSprite.setRotation(rigTiltRad * 0.25);
 
-            rigSprite.setScale(s);
+            const rigThermalScale = State.rigScaleMultiplier || 1;
+            rigSprite.setScale(s * rigThermalScale);
             rigSprite.facing = this.facing;
             rigSprite.alpha = recoveryAlpha;
             rigSprite.setPosition(pos.x + 12 * s * this.facing + shakeAmp, pos.y + bob);
             rigSprite.setRotation(rigTiltRad);
             rigSprite.balanceZone = State.balanceZone;
             rigSprite.instabilityWarning = State.instabilityWarning;
+            rigSprite.thermalExpansion = State.expansionLevel || 0;
 
             const deckPos = rigSprite.getCargoDeckWorldPosition();
-            cargoSprite.setScale(s);
+            cargoSprite.setScale(s * (1 + (State.thermalFactor || 0) * 0.04));
             cargoSprite.facing = this.facing;
             cargoSprite.alpha = recoveryAlpha;
             cargoSprite.setPosition(deckPos.x, deckPos.y);
@@ -106,6 +108,7 @@
 
             const pivotPos = rigSprite.getPivotWorldPosition();
             plumbBobSprite.setScale(s);
+            plumbBobSprite.lengthMultiplier = State.pendulumLengthMultiplier || 1;
             plumbBobSprite.facing = this.facing;
             plumbBobSprite.alpha = recoveryAlpha;
             plumbBobSprite.setPosition(pivotPos.x, pivotPos.y);
@@ -420,14 +423,16 @@
                     pathAccel,
                     levelData,
                     State.elapsedTime,
-                    comInfo
+                    comInfo,
+                    State.expansionLevel || 0
                 );
 
                 const isCounterSteering =
                     (State.balance > 4 && inputAxis.x < -0.1) ||
                     (State.balance < -4 && inputAxis.x > 0.1);
                 const passiveWeightDamp = 1 / (1 + comInfo.weightRatio * 0.12);
-                const recoveryMult = isCounterSteering ? 1.45 : passiveWeightDamp;
+                const thermalRecoveryFactor = 1 - (State.expansionLevel || 0) * 0.12;
+                const recoveryMult = (isCounterSteering ? 1.45 : passiveWeightDamp) * thermalRecoveryFactor;
 
                 State.balance = Physics.updateInclinometerBalance(
                     State.balance,
@@ -455,9 +460,18 @@
                     }
                 );
 
-                // Apply collision shock penalty cleanly to stability & warning evaluation
-                const adjBalanceStability = Physics.clamp(stabilityInfo.balanceStability - State.loadShockPenalty * 0.65, 0, 100);
-                const adjLoadStability = Physics.clamp(stabilityInfo.loadStability - State.loadShockPenalty, 0, 100);
+                // Apply collision shock & gentle warm-phase thermal stability modifiers
+                const thermalLoadShift = State.thermalStabilityOffset || 0;
+                const adjBalanceStability = Physics.clamp(
+                    stabilityInfo.balanceStability - State.loadShockPenalty * 0.65 - thermalLoadShift * 0.45,
+                    0,
+                    100
+                );
+                const adjLoadStability = Physics.clamp(
+                    stabilityInfo.loadStability - State.loadShockPenalty - thermalLoadShift,
+                    0,
+                    100
+                );
                 const minAdj = Math.min(adjBalanceStability, adjLoadStability);
 
                 let zone = 'safe';

@@ -325,6 +325,7 @@
             this.scaleRadius = 15;
             this.balanceZone = 'safe';
             this.instabilityWarning = 0;
+            this.thermalExpansion = 0;
         }
 
         /**
@@ -415,6 +416,18 @@
                 c.fill();
                 c.stroke();
 
+                // Warm thermal expansion aura around rig frame
+                if (this.thermalExpansion > 0.08) {
+                    const glowAlpha = Math.min(0.45, this.thermalExpansion * 0.42);
+                    c.strokeStyle = 'rgba(242, 153, 74, ' + glowAlpha.toFixed(2) + ')';
+                    c.lineWidth = 5.5;
+                    c.beginPath();
+                    c.moveTo(-15, 10);
+                    c.lineTo(0, this.pivotOffset.y);
+                    c.lineTo(15, 10);
+                    c.stroke();
+                }
+
                 // Arched brass & driftwood inclinometer A-frame
                 c.strokeStyle = OUTLINE_COLOR;
                 c.lineWidth = 5.4;
@@ -424,7 +437,7 @@
                 c.lineTo(15, 10);
                 c.stroke();
 
-                c.strokeStyle = PALETTE.BRASS;
+                c.strokeStyle = this.thermalExpansion > 0.25 ? '#f2a65a' : PALETTE.BRASS;
                 c.lineWidth = 2.8;
                 c.beginPath();
                 c.moveTo(-15, 10);
@@ -548,6 +561,7 @@
                 )
             );
             this.length = typeof opts.length === 'number' ? opts.length : 13;
+            this.lengthMultiplier = 1;
             this.swingAngle = 0; // Radians relative to vertical down
             this.angularVelocity = 0;
         }
@@ -564,6 +578,7 @@
 
         render(ctx) {
             const { PALETTE } = CONFIG;
+            const effLen = this.length * (this.lengthMultiplier || 1);
 
             this.withTransform(ctx, function (c) {
                 c.lineJoin = 'round';
@@ -574,7 +589,7 @@
                 c.lineWidth = 1.6;
                 c.beginPath();
                 c.moveTo(0, 2);
-                c.lineTo(0, this.length);
+                c.lineTo(0, effLen);
                 c.stroke();
 
                 // Teardrop brass plumb-bob body + coral-red pointer tip
@@ -582,10 +597,10 @@
                 c.strokeStyle = OUTLINE_COLOR;
                 c.lineWidth = 1.4;
                 c.beginPath();
-                c.moveTo(0, this.length - 2);
-                c.lineTo(4.2, this.length + 2.2);
-                c.lineTo(0, this.length + 7.5);
-                c.lineTo(-4.2, this.length + 2.2);
+                c.moveTo(0, effLen - 2);
+                c.lineTo(4.2, effLen + 2.2);
+                c.lineTo(0, effLen + 7.5);
+                c.lineTo(-4.2, effLen + 2.2);
                 c.closePath();
                 c.fill();
                 c.stroke();
@@ -593,9 +608,9 @@
                 // Coral pointer tip for crisp readability against ivory scale
                 c.fillStyle = PALETTE.CORAL_ACCENT;
                 c.beginPath();
-                c.moveTo(-2.2, this.length + 4.4);
-                c.lineTo(2.2, this.length + 4.4);
-                c.lineTo(0, this.length + 8.2);
+                c.moveTo(-2.2, effLen + 4.4);
+                c.lineTo(2.2, effLen + 4.4);
+                c.lineTo(0, effLen + 8.2);
                 c.closePath();
                 c.fill();
 
