@@ -102,7 +102,13 @@
                 x: CONFIG.PLAYER.START_X,
                 y: CONFIG.PLAYER.START_Y
             },
-            balance: 0, // Inclinometer tilt in degrees (-MAX_TILT_DEG to +MAX_TILT_DEG)
+            balance: 0, // Rig tilt angle in degrees (-MAX_TILT_DEG to +MAX_TILT_DEG)
+            plumbBobAngle: 0, // Hanging plumb-bob world angle in degrees (0 = straight down)
+            plumbBobAngularVelocity: 0, // deg/s
+            plumbBobAngularAcceleration: 0, // deg/s^2
+            balanceStability: 100, // 0..100 stability percentage
+            balanceZone: 'safe', // 'safe' | 'moderate' | 'critical'
+            instabilityWarning: 0, // 0..1 visual warning intensity
             temperature: CONFIG.ENVIRONMENT.DEFAULT_TEMPERATURE,
             tideTimer: CONFIG.ENVIRONMENT.DEFAULT_TIDE_TIMER,
             gameStatus: CONFIG.STATUS.MENU,
@@ -149,6 +155,12 @@
         GameState.playerPosition.x = fresh.playerPosition.x;
         GameState.playerPosition.y = fresh.playerPosition.y;
         GameState.balance = fresh.balance;
+        GameState.plumbBobAngle = fresh.plumbBobAngle;
+        GameState.plumbBobAngularVelocity = fresh.plumbBobAngularVelocity;
+        GameState.plumbBobAngularAcceleration = fresh.plumbBobAngularAcceleration;
+        GameState.balanceStability = fresh.balanceStability;
+        GameState.balanceZone = fresh.balanceZone;
+        GameState.instabilityWarning = fresh.instabilityWarning;
         GameState.temperature = fresh.temperature;
         GameState.tideTimer = fresh.tideTimer;
         GameState.gameStatus = targetStatus || CONFIG.STATUS.READY;

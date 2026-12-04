@@ -1,8 +1,7 @@
 /**
  * player.js
  * Player entity controller composing reusable sprite classes (Eddy, InclinometerRig,
- * PlumbBob, and Cargo) driven by centralized State variables.
- * Prepared for Phase 06 movement, balancing physics, and collision detection.
+ * PlumbBob, and Cargo) driven by centralized State and independent Physics calculations.
  */
 (function (global) {
     'use strict';
@@ -53,7 +52,7 @@
 
         /**
          * Synchronizes all four sprite components from centralized State
-         * (State.playerPosition, State.balance) and active facing/scale.
+         * (State.playerPosition, State.balance, State.plumbBobAngle, State.balanceZone).
          * @param {number} [idleBob=0]
          */
         syncSprites(idleBob) {
@@ -61,6 +60,7 @@
             const s = this.spriteScale;
             const pos = State.playerPosition;
             const rigTiltRad = (State.balance * Math.PI) / 180;
+            const plumbAngleRad = (State.plumbBobAngle * Math.PI) / 180;
 
             characterSprite.setScale(s);
             characterSprite.facing = this.facing;
@@ -71,17 +71,21 @@
             rigSprite.facing = this.facing;
             rigSprite.setPosition(pos.x + 12 * s * this.facing, pos.y + bob);
             rigSprite.setRotation(rigTiltRad);
+            rigSprite.balanceZone = State.balanceZone;
+            rigSprite.instabilityWarning = State.instabilityWarning;
 
             const deckPos = rigSprite.getCargoDeckWorldPosition();
             cargoSprite.setScale(s);
             cargoSprite.facing = this.facing;
             cargoSprite.setPosition(deckPos.x, deckPos.y);
             cargoSprite.setRotation(rigTiltRad);
+            cargoSprite.stability = State.balanceStability / 100;
 
             const pivotPos = rigSprite.getPivotWorldPosition();
             plumbBobSprite.setScale(s);
             plumbBobSprite.facing = this.facing;
             plumbBobSprite.setPosition(pivotPos.x, pivotPos.y);
+            plumbBobSprite.setRotation(plumbAngleRad);
         },
 
         /**
@@ -94,7 +98,7 @@
         },
 
         /**
-         * Returns combined world-space collider bounds prepared for Phase 06.
+         * Returns combined world-space collider bounds prepared for future phases.
          * @returns {{ x: number, y: number, width: number, height: number, radius: number }}
          */
         getColliderBounds() {
@@ -111,7 +115,7 @@
         },
 
         /**
-         * Resets the player entity and sprites to a spawn coordinate on the coastal path.
+         * Resets the player entity, pendulum state, and sprites to a spawn coordinate.
          * @param {{ x: number, y: number }} [spawn]
          */
         reset(spawn) {
@@ -122,24 +126,38 @@
             this.vy = 0;
             this.bobPhase = 0;
             this.facing = 1;
+            State.balance = 0;
+            State.plumbBobAngle = 0;
+            State.plumbBobAngularVelocity = 0;
+            State.plumbBobAngularAcceleration = 0;
+            State.balanceStability = 100;
+            State.balanceZone = 'safe';
+            State.instabilityWarning = 0;
             StateActions.syncPlayerPosition(this.x, this.y);
             this.syncSprites(0);
         },
 
         /**
-         * Updates player position, sprite idle animations, and state-driven transforms.
-         * Full balancing physics and hazard collisions remain deferred to Phase 06.
+         * Updates player movement, uneven-path rig tilt, plumb-bob pendulum physics,
+         * and sprite animations using delta time.
          * @param {number} dt - Delta time in seconds
          * @param {{ x: number, y: number }} inputAxis - Normalized input vector
          * @param {Object} levelData - Active level configuration
          */
         update(dt, inputAxis, levelData) {
+            if (State.gameStatus === CONFIG.STATUS.PAUSED) {
+                return;
+            }
+
             this.bobPhase += dt * 2.2;
 
             if (State.gameStatus === CONFIG.STATUS.PLAYING) {
                 if (Math.abs(inputAxis.x) > 0.1) {
                     this.facing = inputAxis.x > 0 ? 1 : -1;
                 }
+
+                const prevVx = this.vx;
+                const prevBalance = State.balance;
 
                 const accel = CONFIG.PHYSICS.THRUST_ACCEL;
                 Physics.integrateVelocity(this, inputAxis.x * accel, inputAxis.y * accel, dt);
@@ -151,12 +169,59 @@
                 Collision.resolvePlatformCollisions(this, levelData ? levelData.platforms : []);
                 Collision.clampEntityToTidepool(this);
 
-                const targetTilt = (this.vx / CONFIG.PHYSICS.MAX_SPEED) * 28;
-                State.balance = Physics.updateInclinometerBalance(State.balance, targetTilt, dt);
+                // Compute horizontal acceleration for natural plumb-bob inertial swing
+                const horizontalAccel = dt > 0 ? (this.vx - prevVx) / dt : 0;
+
+                // Rig tilts naturally across uneven coastal path & slopes
+                const terrain = Physics.computeTerrainTilt(
+                    this.x,
+                    this.y,
+                    this.vx,
+                    this.vy,
+                    levelData,
+                    State.elapsedTime
+                );
+                State.balance = Physics.updateInclinometerBalance(
+                    State.balance,
+                    terrain.targetRigTiltDeg,
+                    dt
+                );
+
+                const rigTiltRate = dt > 0 ? (State.balance - prevBalance) / dt : 0;
+                Physics.stepPendulumPhysics(State, horizontalAccel, rigTiltRate, dt);
+
+                const stabilityInfo = Physics.evaluateBalanceStability(
+                    State.balance,
+                    State.plumbBobAngle,
+                    levelData
+                );
+                State.balanceStability = stabilityInfo.balanceStability;
+                State.balanceZone = stabilityInfo.balanceZone;
+                State.instabilityWarning = Physics.lerp(
+                    State.instabilityWarning,
+                    stabilityInfo.instabilityWarning,
+                    Physics.clamp(dt * 8, 0, 1)
+                );
+
                 StateActions.syncPlayerPosition(this.x, this.y);
             } else if (State.gameStatus === CONFIG.STATUS.READY || State.gameStatus === CONFIG.STATUS.MENU) {
-                // Gentle idle stabilization before gameplay begins
-                State.balance = Physics.updateInclinometerBalance(State.balance, Math.sin(this.bobPhase) * 3, dt);
+                // Smoothly settle rig tilt & pendulum back toward resting equilibrium
+                const calmSwell = Math.sin(this.bobPhase) * 2.2;
+                State.balance = Physics.updateInclinometerBalance(State.balance, calmSwell, dt);
+                Physics.stepPendulumPhysics(State, 0, 0, dt);
+
+                const stabilityInfo = Physics.evaluateBalanceStability(
+                    State.balance,
+                    State.plumbBobAngle,
+                    levelData
+                );
+                State.balanceStability = stabilityInfo.balanceStability;
+                State.balanceZone = stabilityInfo.balanceZone;
+                State.instabilityWarning = Physics.lerp(
+                    State.instabilityWarning,
+                    stabilityInfo.instabilityWarning,
+                    Physics.clamp(dt * 8, 0, 1)
+                );
             }
 
             const isIdleState =
@@ -166,6 +231,7 @@
 
             this.syncSprites(idleBob);
 
+            const plumbAngleRad = (State.plumbBobAngle * Math.PI) / 180;
             characterSprite.vx = this.vx;
             characterSprite.vy = this.vy;
             rigSprite.vx = this.vx;
@@ -174,7 +240,7 @@
             characterSprite.update(dt);
             rigSprite.update(dt);
             cargoSprite.update(dt, rigSprite.rotation);
-            plumbBobSprite.update(dt, rigSprite.rotation);
+            plumbBobSprite.update(dt, plumbAngleRad);
         },
 
         /**
@@ -182,7 +248,6 @@
          * @param {CanvasRenderingContext2D} ctx
          */
         render(ctx) {
-            // Ensure sprites match centralized State even on first frame before update
             if (State.deltaTime === 0) {
                 this.syncSprites(0);
             }

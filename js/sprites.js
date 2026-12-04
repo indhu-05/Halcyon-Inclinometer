@@ -300,6 +300,8 @@
             this.cargoDeckOffset = { x: 0, y: 9 };
             this.handleOffset = { x: -20, y: -1.5 };
             this.scaleRadius = 15;
+            this.balanceZone = 'safe';
+            this.instabilityWarning = 0;
         }
 
         /**
@@ -429,12 +431,51 @@
                 c.arc(0, 0, r + 3.5, startA, endA);
                 c.stroke();
 
+                // Outer unstable warning zones on scale edges
+                c.strokeStyle = '#eb5e55';
+                c.lineWidth = 2.0;
+                c.beginPath();
+                c.arc(0, 0, r, startA, startA + 0.22);
+                c.stroke();
+                c.beginPath();
+                c.arc(0, 0, r, endA - 0.22, endA);
+                c.stroke();
+
                 // Safe center green zone on scale (-15°..+15°)
                 c.strokeStyle = '#3b9a89';
                 c.lineWidth = 2.4;
                 c.beginPath();
                 c.arc(0, 0, r, Math.PI * 0.5 - 0.25, Math.PI * 0.5 + 0.25);
                 c.stroke();
+
+                // Instability glow feedback around the scale when moderate or critical
+                if (this.instabilityWarning > 0.08) {
+                    const pulse = 0.55 + 0.45 * Math.sin(this.idleTime * 9);
+                    const isCritical = this.balanceZone === 'critical';
+                    c.strokeStyle = isCritical
+                        ? 'rgba(235, 94, 85, ' + (0.68 * pulse).toFixed(2) + ')'
+                        : 'rgba(242, 193, 78, ' + (0.55 * pulse).toFixed(2) + ')';
+                    c.lineWidth = isCritical ? 3.2 : 2.2;
+                    c.beginPath();
+                    c.arc(0, 0, r + 5.5, startA - 0.08, endA + 0.08);
+                    c.stroke();
+
+                    if (isCritical) {
+                        c.fillStyle = '#eb5e55';
+                        c.strokeStyle = OUTLINE_COLOR;
+                        c.lineWidth = 1.2;
+                        c.beginPath();
+                        c.arc(0, -11.5, 5.5, 0, Math.PI * 2);
+                        c.fill();
+                        c.stroke();
+
+                        c.fillStyle = '#ffffff';
+                        c.font = '700 8px "Segoe UI", sans-serif';
+                        c.textAlign = 'center';
+                        c.textBaseline = 'middle';
+                        c.fillText('!', 0, -11.2);
+                    }
+                }
 
                 // Degree tick marks along scale
                 c.strokeStyle = OUTLINE_COLOR;
@@ -488,12 +529,13 @@
             this.angularVelocity = 0;
         }
 
-        update(dt, rigRotationRad) {
+        update(dt, physicsAngleRad) {
             super.update(dt);
-            // Gentle micro-sway around vertical during idle/preview (no full balancing physics yet)
-            const idleMicroSway = Math.sin(this.idleTime * 2.1) * 0.035;
-            const rigComp = typeof rigRotationRad === 'number' ? -rigRotationRad * 0.15 : 0;
-            this.swingAngle = idleMicroSway + rigComp;
+            if (typeof physicsAngleRad === 'number') {
+                this.swingAngle = physicsAngleRad;
+            } else {
+                this.swingAngle = Math.sin(this.idleTime * 2.1) * 0.035;
+            }
             this.rotation = this.swingAngle;
         }
 
@@ -599,8 +641,8 @@
                 c.fillRect(-10, -8, 3, 3);
                 c.fillRect(7, -8, 3, 3);
 
-                // Strapped sea-glass tide canister resting atop crate
-                c.fillStyle = '#6fe3d6';
+                // Strapped sea-glass tide canister resting atop crate (tints on instability)
+                c.fillStyle = this.stability < 0.25 ? '#f29b6b' : this.stability < 0.6 ? '#c8df78' : '#6fe3d6';
                 c.strokeStyle = OUTLINE_COLOR;
                 c.lineWidth = 1.3;
                 c.beginPath();

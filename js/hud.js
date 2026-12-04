@@ -68,7 +68,18 @@
     }
 
     /**
-     * Renders the inclinometer balance dial and readout.
+     * Returns HUD indicator color for the current balance stability zone.
+     * @param {string} zone - 'safe' | 'moderate' | 'critical'
+     * @returns {string}
+     */
+    function getStabilityColor(zone) {
+        if (zone === 'critical') return '#eb5e55';
+        if (zone === 'moderate') return '#f2c14e';
+        return '#4cd98a';
+    }
+
+    /**
+     * Renders the color-coded balance stability meter (green/yellow/red) and tilt angle.
      * @param {CanvasRenderingContext2D} ctx
      * @param {number} x
      * @param {number} y
@@ -76,37 +87,68 @@
      * @param {number} h
      */
     function renderBalanceGauge(ctx, x, y, w, h) {
-        drawPanel(ctx, x, y, w, h);
+        const isCritical = State.balanceZone === 'critical';
+        const isModerate = State.balanceZone === 'moderate';
+
+        ctx.fillStyle = CONFIG.PALETTE.HUD_BG;
+        ctx.strokeStyle = isCritical
+            ? 'rgba(235, 94, 85, 0.85)'
+            : isModerate
+                ? 'rgba(242, 193, 78, 0.65)'
+                : CONFIG.PALETTE.HUD_BORDER;
+        ctx.lineWidth = isCritical ? 2 : 1.5;
+        traceRoundedRect(ctx, x, y, w, h, 10);
+        ctx.fill();
+        ctx.stroke();
 
         const { PALETTE } = CONFIG;
+        const stability = Math.max(0, Math.min(100, Math.round(State.balanceStability)));
+        const zoneColor = getStabilityColor(State.balanceZone);
+
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 11px "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('INCLINOMETER', x + 12, y + 18);
+        ctx.fillText('BALANCE', x + 12, y + 18);
+
+        ctx.fillStyle = zoneColor;
+        ctx.font = '700 12px "Segoe UI", sans-serif';
+        ctx.fillText(stability + '%', x + 72, y + 18);
 
         const formattedTilt = (State.balance >= 0 ? '+' : '') + State.balance.toFixed(1) + '\u00B0';
         ctx.fillStyle = PALETTE.TEXT_LIGHT;
-        ctx.font = '700 15px "Segoe UI", sans-serif';
+        ctx.font = '700 14px "Segoe UI", sans-serif';
         ctx.textAlign = 'right';
-        ctx.fillText(formattedTilt, x + w - 12, y + 20);
+        ctx.fillText('TILT ' + formattedTilt, x + w - 12, y + 19);
 
+        // Balance stability bar track
         const barX = x + 12;
-        const barY = y + 32;
+        const barY = y + 31;
         const barW = w - 24;
-        const barH = 7;
+        const barH = 9;
 
         ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-        traceRoundedRect(ctx, barX, barY, barW, barH, 4);
+        traceRoundedRect(ctx, barX, barY, barW, barH, 4.5);
         ctx.fill();
 
-        const center = barX + barW / 2;
-        const norm = Math.max(-1, Math.min(1, State.balance / CONFIG.PHYSICS.MAX_TILT_DEG));
-        const markerX = center + norm * (barW / 2 - 4);
+        // Colored stability fill bar
+        const fillW = Math.max(barH, (barW * stability) / 100);
+        if (stability > 0) {
+            ctx.fillStyle = zoneColor;
+            traceRoundedRect(ctx, barX, barY, Math.min(barW, fillW), barH, 4.5);
+            ctx.fill();
+        }
 
-        ctx.fillStyle = PALETTE.BRASS;
+        // Threshold tick markers at 25% (critical) and 60% (safe)
+        ctx.strokeStyle = 'rgba(13, 40, 54, 0.65)';
+        ctx.lineWidth = 1.5;
+        const critX = barX + barW * 0.25;
+        const safeX = barX + barW * 0.6;
         ctx.beginPath();
-        ctx.arc(markerX, barY + barH / 2, 5, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(critX, barY + 1);
+        ctx.lineTo(critX, barY + barH - 1);
+        ctx.moveTo(safeX, barY + 1);
+        ctx.lineTo(safeX, barY + barH - 1);
+        ctx.stroke();
     }
 
     /**
@@ -235,7 +277,7 @@
         ctx.globalAlpha = hudAlpha;
 
         // 1. Score panel
-        drawPanel(ctx, 20, topY, 150, panelH);
+        drawPanel(ctx, 20, topY, 140, panelH);
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 11px "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
@@ -245,44 +287,44 @@
         ctx.fillText(String(State.score).padStart(5, '0'), 32, topY + 41);
 
         // 2. Level panel
-        drawPanel(ctx, 184, topY, 270, panelH);
+        drawPanel(ctx, 172, topY, 248, panelH);
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 11px "Segoe UI", sans-serif';
-        ctx.fillText('LEVEL ' + State.level + ' / ' + Levels.getTotalLevels(), 196, topY + 18);
+        ctx.fillText('LEVEL ' + State.level + ' / ' + Levels.getTotalLevels(), 184, topY + 18);
         ctx.fillStyle = PALETTE.TEXT_LIGHT;
         ctx.font = '700 16px "Segoe UI", sans-serif';
-        ctx.fillText(levelData.name, 196, topY + 40);
+        ctx.fillText(levelData.name, 184, topY + 40);
 
-        // 3. Inclinometer Balance Gauge
-        renderBalanceGauge(ctx, 468, topY, 220, panelH);
+        // 3. Color-coded Balance Meter & Tilt Angle
+        renderBalanceGauge(ctx, 432, topY, 288, panelH);
 
         // 4. Water Temperature panel
-        drawPanel(ctx, 702, topY, 170, panelH);
+        drawPanel(ctx, 732, topY, 162, panelH);
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 11px "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('WATER TEMP', 714, topY + 18);
+        ctx.fillText('WATER TEMP', 744, topY + 18);
         ctx.fillStyle = PALETTE.FOAM;
         ctx.font = '700 18px "Segoe UI", sans-serif';
-        ctx.fillText(State.temperature.toFixed(1) + ' \u00B0C', 714, topY + 41);
+        ctx.fillText(State.temperature.toFixed(1) + ' \u00B0C', 744, topY + 41);
 
         // 5. Tide Timer panel
-        drawPanel(ctx, 886, topY, 175, panelH);
+        drawPanel(ctx, 906, topY, 166, panelH);
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 11px "Segoe UI", sans-serif';
-        ctx.fillText('TIDE TIMER', 898, topY + 18);
+        ctx.fillText('TIDE TIMER', 918, topY + 18);
         ctx.fillStyle = PALETTE.BRASS;
         ctx.font = '700 18px "Segoe UI", sans-serif';
-        ctx.fillText(formatTideTime(State.tideTimer), 898, topY + 41);
+        ctx.fillText(formatTideTime(State.tideTimer), 918, topY + 41);
 
         // 6. Game Status badge
-        drawPanel(ctx, 1075, topY, 185, panelH);
+        drawPanel(ctx, 1084, topY, 176, panelH);
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 11px "Segoe UI", sans-serif';
-        ctx.fillText('STATUS', 1087, topY + 18);
+        ctx.fillText('STATUS', 1096, topY + 18);
         ctx.fillStyle = State.gameStatus === CONFIG.STATUS.PLAYING ? '#8de99b' : PALETTE.TEXT_LIGHT;
         ctx.font = '700 15px "Segoe UI", sans-serif';
-        ctx.fillText(State.gameStatus.toUpperCase().replace('_', ' '), 1087, topY + 40);
+        ctx.fillText(State.gameStatus.toUpperCase().replace('_', ' '), 1096, topY + 40);
 
         // 7. Smooth state transition overlays
         renderStatusOverlay(ctx, levelData);

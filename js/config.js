@@ -10,7 +10,7 @@
 
     const CONFIG = Object.freeze({
         GAME_TITLE: 'Tidepool Eddy Inclinometer',
-        VERSION: '0.5.0-phase5',
+        VERSION: '0.6.0-phase6',
 
         STORAGE_KEY: 'tidepool_eddy_inclinometer_v1',
 
@@ -44,15 +44,27 @@
             STATE_CHANGE_CURTAIN_ALPHA: 0.18
         }),
 
-        // Baseline physics constants (hooks for Phase 03 gameplay)
+        // Baseline physics & plumb-bob pendulum constants
         PHYSICS: Object.freeze({
-            GRAVITY: 220,            // Downward pull in logical px/s^2
-            BUOYANCY: 205,           // Upward water support in logical px/s^2
-            WATER_DRAG: 0.94,        // Per-frame velocity damping factor (normalized at 60fps)
-            THRUST_ACCEL: 540,       // Horizontal/vertical player thrust px/s^2
-            MAX_SPEED: 320,          // Maximum velocity magnitude px/s
-            TILT_RECOVERY: 3.2,      // Inclinometer self-righting speed
-            MAX_TILT_DEG: 45         // Maximum inclinometer tilt angle (+/- degrees)
+            GRAVITY: 220,              // Downward pull in logical px/s^2
+            BUOYANCY: 205,             // Upward water support in logical px/s^2
+            WATER_DRAG: 0.94,          // Per-frame velocity damping factor (normalized at 60fps)
+            THRUST_ACCEL: 540,         // Horizontal/vertical player thrust px/s^2
+            MAX_SPEED: 320,            // Maximum velocity magnitude px/s
+            TILT_RECOVERY: 3.8,        // Rig self-righting speed toward terrain slope
+            MAX_TILT_DEG: 45,          // Maximum rig tilt angle (+/- degrees)
+
+            // Plumb-bob pendulum tuning (realistic, smooth, non-erratic)
+            PENDULUM_GRAVITY: 9.81,    // m/s^2 equivalent for angular restoring torque
+            PENDULUM_LENGTH: 0.52,     // Effective pendulum arm length (meters-scale)
+            PENDULUM_DAMPING: 3.1,     // Angular velocity damping (1/s)
+            PENDULUM_ACCEL_GAIN: 0.0095,// Horizontal acceleration coupling to swing torque
+            PENDULUM_SLOPE_GAIN: 0.28, // Gentle terrain bump excitation on plumb-bob
+            PENDULUM_MAX_DEG: 48,      // Physical stop clamp (+/- degrees)
+
+            // Balance stability thresholds
+            STABILITY_SAFE_MIN: 60,    // >= 60% -> Green (safe)
+            STABILITY_MODERATE_MIN: 25 // 25..59% -> Yellow (moderate), < 25% -> Red (critical)
         }),
 
         // Default player & rig sprite dimensions and tuning

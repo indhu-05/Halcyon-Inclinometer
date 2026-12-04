@@ -512,6 +512,12 @@
         State.tideTimer = levelData.tideDuration;
         State.temperature = levelData.baseTemperature;
         State.balance = 0;
+        State.plumbBobAngle = 0;
+        State.plumbBobAngularVelocity = 0;
+        State.plumbBobAngularAcceleration = 0;
+        State.balanceStability = 100;
+        State.balanceZone = 'safe';
+        State.instabilityWarning = 0;
         StateActions.syncPlayerPosition(levelData.spawn.x, levelData.spawn.y);
 
         if (Tidepool.Player && typeof Tidepool.Player.reset === 'function') {
