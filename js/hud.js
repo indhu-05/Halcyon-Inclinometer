@@ -221,10 +221,18 @@
      */
     function render(ctx, levelData) {
         const { PALETTE } = CONFIG;
+        const menuAlpha = State.transition ? State.transition.menuAlpha : 0;
+        const hudAlpha = Math.max(0, Math.min(1, 1 - menuAlpha));
+
+        if (hudAlpha <= 0.01) {
+            return;
+        }
+
         const topY = 16;
         const panelH = 52;
 
         ctx.save();
+        ctx.globalAlpha = hudAlpha;
 
         // 1. Score panel
         drawPanel(ctx, 20, topY, 150, panelH);

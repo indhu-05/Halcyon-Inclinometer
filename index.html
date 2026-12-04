@@ -16,12 +16,289 @@
             >
                 Your browser does not support the HTML5 Canvas element.
             </canvas>
+
+            <!-- Compact In-Game Navigation Controls (visible during gameplay/paused) -->
+            <div id="gameplay-controls" class="gameplay-controls" aria-hidden="true">
+                <button
+                    type="button"
+                    id="btn-hud-pause"
+                    class="coastal-pill-btn"
+                    data-action="toggle-pause"
+                    aria-label="Pause or Resume Game"
+                >
+                    Pause
+                </button>
+                <button
+                    type="button"
+                    id="btn-hud-menu"
+                    class="coastal-pill-btn"
+                    data-action="open-menu"
+                    aria-label="Return to Main Menu"
+                >
+                    Menu
+                </button>
+            </div>
+
+            <!-- Main Menu & Sub-screens Overlay -->
+            <section
+                id="menu-overlay"
+                class="menu-overlay is-active"
+                aria-label="Tidepool Eddy Inclinometer Main Menu"
+                aria-hidden="false"
+            >
+                <div class="menu-shell">
+                    <!-- Decorative animated wave shimmer bar -->
+                    <div class="menu-crest-bar" aria-hidden="true"></div>
+
+                    <!-- VIEW 1: Main Menu Home -->
+                    <div class="menu-view is-active" data-view="home">
+                        <div class="menu-hero">
+                            <div class="emblem-float" aria-hidden="true">
+                                <svg class="emblem-svg" viewBox="0 0 64 64" fill="none">
+                                    <circle cx="32" cy="32" r="27" stroke="#d4a34a" stroke-width="3" fill="rgba(17, 53, 69, 0.72)"/>
+                                    <circle cx="32" cy="32" r="20" stroke="#9ad1de" stroke-width="1.5" stroke-dasharray="4 3"/>
+                                    <path d="M15 34 Q24 27 32 34 T49 34" stroke="#f4fbfc" stroke-width="2.2" stroke-linecap="round"/>
+                                    <path d="M32 14 L36 32 L32 49 L28 32 Z" fill="#d97b62"/>
+                                    <circle cx="32" cy="32" r="3.5" fill="#f5f9fa"/>
+                                </svg>
+                            </div>
+                            <span class="menu-eyebrow">Coastal Survey Expedition</span>
+                            <h1 class="menu-title">Tidepool Eddy Inclinometer</h1>
+                            <p class="menu-subtitle">
+                                Navigate tranquil coves, balance the brass inclinometer, and beat the shifting tide.
+                            </p>
+                        </div>
+
+                        <div class="menu-actions">
+                            <button
+                                type="button"
+                                id="btn-play"
+                                class="coastal-btn coastal-btn-primary"
+                                data-action="play"
+                            >
+                                <span class="btn-shine" aria-hidden="true"></span>
+                                <span class="btn-label">Play</span>
+                                <span id="play-level-tag" class="btn-tag">Level 1</span>
+                            </button>
+
+                            <div class="menu-secondary-grid">
+                                <button
+                                    type="button"
+                                    class="coastal-btn coastal-btn-secondary"
+                                    data-nav="levels"
+                                >
+                                    Level Selection
+                                </button>
+                                <button
+                                    type="button"
+                                    class="coastal-btn coastal-btn-secondary"
+                                    data-nav="settings"
+                                >
+                                    Settings
+                                </button>
+                                <button
+                                    type="button"
+                                    class="coastal-btn coastal-btn-secondary"
+                                    data-nav="howto"
+                                >
+                                    How to Play
+                                </button>
+                                <button
+                                    type="button"
+                                    class="coastal-btn coastal-btn-secondary"
+                                    data-nav="credits"
+                                >
+                                    Credits
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- VIEW 2: Level Selection (7 Slots) -->
+                    <div class="menu-view" data-view="levels" hidden>
+                        <header class="subview-header">
+                            <button type="button" class="coastal-btn-back" data-nav="home" aria-label="Back to Main Menu">
+                                &larr; Back
+                            </button>
+                            <div class="subview-title-group">
+                                <h2 class="subview-title">Level Selection</h2>
+                                <span id="unlocked-counter" class="subview-badge">1 / 7 Unlocked</span>
+                            </div>
+                        </header>
+
+                        <div class="menu-scroll-area">
+                            <div id="level-grid" class="level-grid" role="list"></div>
+                        </div>
+                    </div>
+
+                    <!-- VIEW 3: Settings (Sound & Music Controls) -->
+                    <div class="menu-view" data-view="settings" hidden>
+                        <header class="subview-header">
+                            <button type="button" class="coastal-btn-back" data-nav="home" aria-label="Back to Main Menu">
+                                &larr; Back
+                            </button>
+                            <div class="subview-title-group">
+                                <h2 class="subview-title">Settings</h2>
+                                <span class="subview-badge">Audio Controls</span>
+                            </div>
+                        </header>
+
+                        <div class="menu-scroll-area">
+                            <div class="settings-list">
+                                <div class="setting-card">
+                                    <div class="setting-row">
+                                        <div>
+                                            <h3 class="setting-label">Sound Effects</h3>
+                                            <p class="setting-desc">Coastal chimes, button clicks, and instrument cues</p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            id="toggle-sound"
+                                            class="coastal-toggle is-on"
+                                            role="switch"
+                                            aria-checked="true"
+                                        >
+                                            <span class="toggle-knob"></span>
+                                            <span class="toggle-text">ON</span>
+                                        </button>
+                                    </div>
+                                    <div class="slider-row">
+                                        <label for="range-sound" class="slider-label">Volume</label>
+                                        <input
+                                            id="range-sound"
+                                            class="coastal-range"
+                                            type="range"
+                                            min="0"
+                                            max="100"
+                                            value="75"
+                                        >
+                                        <span id="value-sound" class="slider-value">75%</span>
+                                    </div>
+                                </div>
+
+                                <div class="setting-card">
+                                    <div class="setting-row">
+                                        <div>
+                                            <h3 class="setting-label">Ocean Music</h3>
+                                            <p class="setting-desc">Calm ambient coastal synth soundscape</p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            id="toggle-music"
+                                            class="coastal-toggle is-on"
+                                            role="switch"
+                                            aria-checked="true"
+                                        >
+                                            <span class="toggle-knob"></span>
+                                            <span class="toggle-text">ON</span>
+                                        </button>
+                                    </div>
+                                    <div class="slider-row">
+                                        <label for="range-music" class="slider-label">Volume</label>
+                                        <input
+                                            id="range-music"
+                                            class="coastal-range"
+                                            type="range"
+                                            min="0"
+                                            max="100"
+                                            value="45"
+                                        >
+                                        <span id="value-music" class="slider-value">45%</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- VIEW 4: How to Play -->
+                    <div class="menu-view" data-view="howto" hidden>
+                        <header class="subview-header">
+                            <button type="button" class="coastal-btn-back" data-nav="home" aria-label="Back to Main Menu">
+                                &larr; Back
+                            </button>
+                            <div class="subview-title-group">
+                                <h2 class="subview-title">How to Play</h2>
+                                <span class="subview-badge">Field Guide</span>
+                            </div>
+                        </header>
+
+                        <div class="menu-scroll-area">
+                            <div class="info-grid">
+                                <article class="info-card">
+                                    <h3 class="info-card-title">1. Steer Eddy's Vessel</h3>
+                                    <p class="info-card-text">
+                                        Use <strong>WASD</strong> or <strong>Arrow Keys</strong> to glide through tidepool currents and weave around basalt rock shelves.
+                                    </p>
+                                </article>
+                                <article class="info-card">
+                                    <h3 class="info-card-title">2. Balance the Inclinometer</h3>
+                                    <p class="info-card-text">
+                                        Monitor the brass <strong>Inclinometer</strong> gauge at the top. Swirling coastal eddies will challenge your vessel's tilt stability.
+                                    </p>
+                                </article>
+                                <article class="info-card">
+                                    <h3 class="info-card-title">3. Watch Temp &amp; Tide</h3>
+                                    <p class="info-card-text">
+                                        Track <strong>Water Temp</strong> pockets and follow the winding coastal path to the golden beacon before the <strong>Tide Timer</strong> runs out.
+                                    </p>
+                                </article>
+                                <article class="info-card">
+                                    <h3 class="info-card-title">4. Quick Controls</h3>
+                                    <p class="info-card-text">
+                                        Press <strong>Space</strong>, <strong>P</strong>, or <strong>Esc</strong> to Pause, <strong>R</strong> to Reset, and <strong>M</strong> or the corner Menu button to return here.
+                                    </p>
+                                </article>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- VIEW 5: Credits -->
+                    <div class="menu-view" data-view="credits" hidden>
+                        <header class="subview-header">
+                            <button type="button" class="coastal-btn-back" data-nav="home" aria-label="Back to Main Menu">
+                                &larr; Back
+                            </button>
+                            <div class="subview-title-group">
+                                <h2 class="subview-title">Credits</h2>
+                                <span class="subview-badge">Tidepool Crew</span>
+                            </div>
+                        </header>
+
+                        <div class="menu-scroll-area">
+                            <div class="credits-card">
+                                <h3 class="credits-game">Tidepool Eddy Inclinometer</h3>
+                                <p class="credits-edition">Coastal Adventure · HTML5 Canvas Edition</p>
+
+                                <dl class="credits-list">
+                                    <div class="credits-row">
+                                        <dt>Game Design &amp; Architecture</dt>
+                                        <dd>Halcyon Tidepool Studio</dd>
+                                    </div>
+                                    <div class="credits-row">
+                                        <dt>Coastal Art &amp; Canvas Renderer</dt>
+                                        <dd>2D Tidepool Engine</dd>
+                                    </div>
+                                    <div class="credits-row">
+                                        <dt>Audio &amp; Ambient Soundscape</dt>
+                                        <dd>Web Audio Coastal Synth</dd>
+                                    </div>
+                                    <div class="credits-row">
+                                        <dt>Built With</dt>
+                                        <dd>HTML5 Canvas, CSS3 &amp; Vanilla JavaScript</dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </div>
     </main>
 
     <!-- Core Game Modules (Dependency Order) -->
     <script defer src="js/config.js"></script>
     <script defer src="js/state.js"></script>
+    <script defer src="js/audio.js"></script>
     <script defer src="js/levels.js"></script>
     <script defer src="js/physics.js"></script>
     <script defer src="js/collision.js"></script>
@@ -29,6 +306,7 @@
     <script defer src="js/input.js"></script>
     <script defer src="js/hud.js"></script>
     <script defer src="js/renderer.js"></script>
+    <script defer src="js/menu.js"></script>
     <script defer src="js/gameLoop.js"></script>
     <script defer src="js/init.js"></script>
 </body>

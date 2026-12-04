@@ -2,13 +2,93 @@
  * state.js
  * Centralized game state store for Tidepool Eddy Inclinometer.
  * Holds score, level, player position, balance, temperature, tide timer,
- * game status, and smooth UI/state transition progress.
+ * game status, transition progress, audio settings, and level unlock progression.
  */
 (function (global) {
     'use strict';
 
     const Tidepool = (global.Tidepool = global.Tidepool || {});
     const { CONFIG } = Tidepool;
+
+    /**
+     * Safely reads persisted settings and progression from localStorage.
+     * @returns {{ settings: Object, progression: Object }}
+     */
+    function loadPersistedData() {
+        const defaults = {
+            settings: {
+                soundEnabled: true,
+                soundVolume: 0.75,
+                musicEnabled: true,
+                musicVolume: 0.45
+            },
+            progression: {
+                unlockedLevel: 1,
+                completedLevels: []
+            }
+        };
+
+        try {
+            if (!global.localStorage) return defaults;
+            const raw = global.localStorage.getItem(CONFIG.STORAGE_KEY);
+            if (!raw) return defaults;
+
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+                if (parsed.settings && typeof parsed.settings === 'object') {
+                    if (typeof parsed.settings.soundEnabled === 'boolean') {
+                        defaults.settings.soundEnabled = parsed.settings.soundEnabled;
+                    }
+                    if (typeof parsed.settings.soundVolume === 'number') {
+                        defaults.settings.soundVolume = Math.max(0, Math.min(1, parsed.settings.soundVolume));
+                    }
+                    if (typeof parsed.settings.musicEnabled === 'boolean') {
+                        defaults.settings.musicEnabled = parsed.settings.musicEnabled;
+                    }
+                    if (typeof parsed.settings.musicVolume === 'number') {
+                        defaults.settings.musicVolume = Math.max(0, Math.min(1, parsed.settings.musicVolume));
+                    }
+                }
+
+                if (parsed.progression && typeof parsed.progression === 'object') {
+                    if (typeof parsed.progression.unlockedLevel === 'number') {
+                        defaults.progression.unlockedLevel = Math.max(
+                            1,
+                            Math.min(CONFIG.TOTAL_LEVELS, Math.floor(parsed.progression.unlockedLevel))
+                        );
+                    }
+                    if (Array.isArray(parsed.progression.completedLevels)) {
+                        defaults.progression.completedLevels = parsed.progression.completedLevels
+                            .filter(function (id) {
+                                return Number.isInteger(id) && id >= 1 && id <= CONFIG.TOTAL_LEVELS;
+                            });
+                    }
+                }
+            }
+        } catch (_err) {
+            // Storage unavailable (e.g., restricted file:// or private browsing); use defaults.
+        }
+
+        return defaults;
+    }
+
+    /**
+     * Safely persists settings and progression to localStorage.
+     */
+    function savePersistedData() {
+        try {
+            if (!global.localStorage) return;
+            const payload = {
+                settings: GameState.settings,
+                progression: GameState.progression
+            };
+            global.localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(payload));
+        } catch (_err) {
+            // Ignore storage write failures cleanly.
+        }
+    }
+
+    const persisted = loadPersistedData();
 
     /**
      * Creates a fresh initial state object from CONFIG defaults.
@@ -25,11 +105,24 @@
             balance: 0, // Inclinometer tilt in degrees (-MAX_TILT_DEG to +MAX_TILT_DEG)
             temperature: CONFIG.ENVIRONMENT.DEFAULT_TEMPERATURE,
             tideTimer: CONFIG.ENVIRONMENT.DEFAULT_TIDE_TIMER,
-            gameStatus: CONFIG.STATUS.READY,
+            gameStatus: CONFIG.STATUS.MENU,
+
+            // Persistent audio & level progression state
+            settings: {
+                soundEnabled: persisted.settings.soundEnabled,
+                soundVolume: persisted.settings.soundVolume,
+                musicEnabled: persisted.settings.musicEnabled,
+                musicVolume: persisted.settings.musicVolume
+            },
+            progression: {
+                unlockedLevel: persisted.progression.unlockedLevel,
+                completedLevels: persisted.progression.completedLevels.slice()
+            },
 
             // Smooth visual transition state (updated each frame by GameLoop)
             transition: {
-                previousStatus: CONFIG.STATUS.READY,
+                previousStatus: CONFIG.STATUS.MENU,
+                menuAlpha: 1,
                 readyAlpha: 0,
                 pauseAlpha: 0,
                 statusBannerAlpha: 0,
@@ -45,9 +138,11 @@
     const GameState = createInitialState();
 
     /**
-     * Resets all centralized state variables back to their starting defaults.
+     * Resets transient gameplay variables back to starting defaults while
+     * preserving persistent audio settings and level unlock progression.
+     * @param {string} [targetStatus=CONFIG.STATUS.READY]
      */
-    function resetGameState() {
+    function resetGameState(targetStatus) {
         const fresh = createInitialState();
         GameState.score = fresh.score;
         GameState.level = fresh.level;
@@ -56,8 +151,11 @@
         GameState.balance = fresh.balance;
         GameState.temperature = fresh.temperature;
         GameState.tideTimer = fresh.tideTimer;
-        GameState.gameStatus = fresh.gameStatus;
-        GameState.transition.previousStatus = fresh.transition.previousStatus;
+        GameState.gameStatus = targetStatus || CONFIG.STATUS.READY;
+        GameState.transition.previousStatus = GameState.gameStatus;
+        if (GameState.gameStatus === CONFIG.STATUS.MENU) {
+            GameState.transition.menuAlpha = 1;
+        }
         GameState.transition.readyAlpha = 0;
         GameState.transition.pauseAlpha = 0;
         GameState.transition.statusBannerAlpha = 0;
@@ -92,6 +190,7 @@
         const step = Math.min(1, dt * speed);
         const t = GameState.transition;
 
+        const targetMenu = GameState.gameStatus === CONFIG.STATUS.MENU ? 1 : 0;
         const targetReady = GameState.gameStatus === CONFIG.STATUS.READY ? 1 : 0;
         const targetPause = GameState.gameStatus === CONFIG.STATUS.PAUSED ? 1 : 0;
         const isTerminal =
@@ -100,6 +199,7 @@
             GameState.gameStatus === CONFIG.STATUS.VICTORY;
         const targetBanner = isTerminal ? 1 : 0;
 
+        t.menuAlpha += (targetMenu - t.menuAlpha) * step;
         t.readyAlpha += (targetReady - t.readyAlpha) * step;
         t.pauseAlpha += (targetPause - t.pauseAlpha) * step;
         t.statusBannerAlpha += (targetBanner - t.statusBannerAlpha) * step;
@@ -119,11 +219,74 @@
         GameState.playerPosition.y = y;
     }
 
+    /**
+     * Checks whether a given level number (1..7) is currently unlocked.
+     * @param {number} levelNumber
+     * @returns {boolean}
+     */
+    function isLevelUnlocked(levelNumber) {
+        return levelNumber >= 1 && levelNumber <= GameState.progression.unlockedLevel;
+    }
+
+    /**
+     * Checks whether a given level number (1..7) has been completed.
+     * @param {number} levelNumber
+     * @returns {boolean}
+     */
+    function isLevelCompleted(levelNumber) {
+        return GameState.progression.completedLevels.indexOf(levelNumber) !== -1;
+    }
+
+    /**
+     * Marks a level completed and unlocks the following level (Phase 04 hook).
+     * @param {number} levelNumber
+     */
+    function completeLevel(levelNumber) {
+        if (levelNumber < 1 || levelNumber > CONFIG.TOTAL_LEVELS) return;
+
+        if (!isLevelCompleted(levelNumber)) {
+            GameState.progression.completedLevels.push(levelNumber);
+        }
+
+        if (levelNumber >= GameState.progression.unlockedLevel && levelNumber < CONFIG.TOTAL_LEVELS) {
+            GameState.progression.unlockedLevel = levelNumber + 1;
+        }
+
+        savePersistedData();
+    }
+
+    /**
+     * Updates sound or music settings and persists them.
+     * @param {Object} partialSettings
+     */
+    function updateSettings(partialSettings) {
+        if (!partialSettings || typeof partialSettings !== 'object') return;
+
+        if (typeof partialSettings.soundEnabled === 'boolean') {
+            GameState.settings.soundEnabled = partialSettings.soundEnabled;
+        }
+        if (typeof partialSettings.soundVolume === 'number') {
+            GameState.settings.soundVolume = Math.max(0, Math.min(1, partialSettings.soundVolume));
+        }
+        if (typeof partialSettings.musicEnabled === 'boolean') {
+            GameState.settings.musicEnabled = partialSettings.musicEnabled;
+        }
+        if (typeof partialSettings.musicVolume === 'number') {
+            GameState.settings.musicVolume = Math.max(0, Math.min(1, partialSettings.musicVolume));
+        }
+
+        savePersistedData();
+    }
+
     Tidepool.State = GameState;
     Tidepool.StateActions = {
         resetGameState,
         setGameStatus,
         updateTransitions,
-        syncPlayerPosition
+        syncPlayerPosition,
+        isLevelUnlocked,
+        isLevelCompleted,
+        completeLevel,
+        updateSettings
     };
 })(window);

@@ -2,7 +2,7 @@
  * init.js
  * Application entry point: configures full-area responsive Canvas sizing
  * for desktop, tablet, and mobile screens with sharp DPR scaling,
- * initializes subsystems, loads Level 1, and starts the GameLoop.
+ * initializes subsystems & main menu, loads Level 1, and starts the GameLoop.
  */
 (function (global) {
     'use strict';
@@ -49,7 +49,7 @@
      * Bootstraps Tidepool Eddy Inclinometer once the DOM is ready.
      */
     function bootstrap() {
-        const { CONFIG, StateActions, Levels, Input, GameLoop } = Tidepool;
+        const { CONFIG, StateActions, Levels, Input, Menu, GameLoop } = Tidepool;
         const canvas = global.document.getElementById('game-canvas');
 
         if (!canvas) {
@@ -61,11 +61,14 @@
             throw new Error('2D Canvas rendering context is unavailable.');
         }
 
-        StateActions.resetGameState();
+        StateActions.resetGameState(CONFIG.STATUS.MENU);
         Levels.loadLevel(1);
-        StateActions.setGameStatus(CONFIG.STATUS.READY);
+        StateActions.setGameStatus(CONFIG.STATUS.MENU);
 
         Input.init(canvas);
+        if (Menu && typeof Menu.init === 'function') {
+            Menu.init();
+        }
         resizeCanvas(canvas);
 
         const handleResize = function () {

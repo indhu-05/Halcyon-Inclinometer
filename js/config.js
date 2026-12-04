@@ -10,9 +10,11 @@
 
     const CONFIG = Object.freeze({
         GAME_TITLE: 'Tidepool Eddy Inclinometer',
-        VERSION: '0.2.0-phase2',
+        VERSION: '0.3.0-phase3',
 
-        // Consistent logical 2D coordinate space (mapped responsively to any viewport)
+        STORAGE_KEY: 'tidepool_eddy_inclinometer_v1',
+
+        // Logical coordinate space (mapped responsively to any viewport)
         CANVAS: Object.freeze({
             LOGICAL_WIDTH: 1280,
             LOGICAL_HEIGHT: 720,
@@ -25,6 +27,7 @@
 
         // Game status enum
         STATUS: Object.freeze({
+            MENU: 'menu',
             READY: 'ready',
             PLAYING: 'playing',
             PAUSED: 'paused',

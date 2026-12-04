@@ -55,7 +55,7 @@
                 const targetTilt = (this.vx / CONFIG.PHYSICS.MAX_SPEED) * 28;
                 State.balance = Physics.updateInclinometerBalance(State.balance, targetTilt, dt);
                 StateActions.syncPlayerPosition(this.x, this.y);
-            } else if (State.gameStatus === CONFIG.STATUS.READY) {
+            } else if (State.gameStatus === CONFIG.STATUS.READY || State.gameStatus === CONFIG.STATUS.MENU) {
                 // Gentle idle stabilization before gameplay begins
                 State.balance = Physics.updateInclinometerBalance(State.balance, Math.sin(this.bobPhase) * 3, dt);
             }
@@ -67,7 +67,10 @@
          */
         render(ctx) {
             const { PALETTE } = CONFIG;
-            const idleBob = State.gameStatus === CONFIG.STATUS.READY ? Math.sin(this.bobPhase) * 4 : 0;
+            const isIdleState =
+                State.gameStatus === CONFIG.STATUS.READY ||
+                State.gameStatus === CONFIG.STATUS.MENU;
+            const idleBob = isIdleState ? Math.sin(this.bobPhase) * 4 : 0;
             const drawX = this.x;
             const drawY = this.y + idleBob;
             const tiltRad = (State.balance * Math.PI) / 180;
