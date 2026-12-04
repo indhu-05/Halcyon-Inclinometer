@@ -80,7 +80,8 @@
                 { x: 700, y: 485, width: 175, height: 22 }
             ],
             eddies: [
-                { x: 560, y: 260, radius: 54, spin: 1 }
+                { frac: 0.34, laneOffset: -18, radius: 52, spin: 1, strength: 0.34, pattern: 'stationary', danger: false },
+                { frac: 0.72, laneOffset: 18, radius: 50, spin: -1, strength: 0.38, pattern: 'pulsing', driftSpeed: 0.65, danger: false }
             ],
             thermalZones: []
         },
@@ -153,8 +154,8 @@
                 { x: 890, y: 470, width: 170, height: 22 }
             ],
             eddies: [
-                { x: 470, y: 200, radius: 52, spin: 1 },
-                { x: 760, y: 390, radius: 50, spin: -1 }
+                { frac: 0.28, laneOffset: 16, radius: 52, spin: 1, strength: 0.45, pattern: 'stationary', danger: false },
+                { frac: 0.66, laneOffset: -18, radius: 50, spin: -1, strength: 0.52, pattern: 'oscillating', driftAxis: 'y', driftAmp: 18, driftSpeed: 0.8, danger: false }
             ],
             thermalZones: []
         },
@@ -228,9 +229,9 @@
                 { x: 860, y: 270, width: 150, height: 22 }
             ],
             eddies: [
-                { x: 320, y: 400, radius: 52, spin: 1 },
-                { x: 640, y: 390, radius: 56, spin: -1 },
-                { x: 960, y: 480, radius: 52, spin: 1 }
+                { frac: 0.22, laneOffset: 18, radius: 52, spin: 1, strength: 0.54, pattern: 'stationary', danger: false },
+                { frac: 0.50, laneOffset: -18, radius: 54, spin: -1, strength: 0.62, pattern: 'oscillating', driftAxis: 'y', driftAmp: 22, driftSpeed: 0.9, danger: false },
+                { frac: 0.74, laneOffset: -24, radius: 46, spin: 1, strength: 0.70, pattern: 'pulsing', driftSpeed: 1.0, danger: true }
             ],
             thermalZones: []
         },
@@ -304,9 +305,9 @@
                 { x: 830, y: 340, width: 145, height: 22 }
             ],
             eddies: [
-                { x: 320, y: 380, radius: 52, spin: -1 },
-                { x: 660, y: 420, radius: 54, spin: 1 },
-                { x: 970, y: 260, radius: 52, spin: -1 }
+                { frac: 0.20, laneOffset: -18, radius: 50, spin: -1, strength: 0.60, pattern: 'oscillating', driftAxis: 'x', driftAmp: 22, driftSpeed: 0.95, danger: false },
+                { frac: 0.46, laneOffset: 24, radius: 48, spin: 1, strength: 0.76, pattern: 'orbiting', driftAmp: 18, driftSpeed: 0.85, danger: true },
+                { frac: 0.78, laneOffset: -16, radius: 52, spin: -1, strength: 0.66, pattern: 'pulsing', driftSpeed: 1.1, danger: false }
             ],
             thermalZones: [
                 { x: 580, y: 610, width: 120, height: 50, deltaTemp: 6.5 }
@@ -381,10 +382,10 @@
                 { x: 730, y: 482, width: 145, height: 22 }
             ],
             eddies: [
-                { x: 360, y: 480, radius: 54, spin: 1 },
-                { x: 620, y: 260, radius: 52, spin: -1 },
-                { x: 880, y: 230, radius: 50, spin: 1 },
-                { x: 1020, y: 490, radius: 50, spin: -1 }
+                { frac: 0.16, laneOffset: 18, radius: 52, spin: 1, strength: 0.68, pattern: 'pulsing', driftSpeed: 1.0, danger: false },
+                { frac: 0.34, laneOffset: -24, radius: 48, spin: -1, strength: 0.84, pattern: 'oscillating', driftAxis: 'y', driftAmp: 20, driftSpeed: 1.05, danger: true },
+                { frac: 0.60, laneOffset: 22, radius: 50, spin: 1, strength: 0.74, pattern: 'orbiting', driftAmp: 20, driftSpeed: 0.9, danger: false },
+                { frac: 0.84, laneOffset: 24, radius: 48, spin: -1, strength: 0.88, pattern: 'stationary', danger: true }
             ],
             thermalZones: [
                 { x: 450, y: 615, width: 110, height: 45, deltaTemp: -4.0 }
@@ -461,10 +462,11 @@
                 { x: 910, y: 465, width: 125, height: 20 }
             ],
             eddies: [
-                { x: 320, y: 450, radius: 52, spin: -1 },
-                { x: 660, y: 445, radius: 52, spin: 1 },
-                { x: 760, y: 295, radius: 52, spin: -1 },
-                { x: 1020, y: 310, radius: 50, spin: 1 }
+                { frac: 0.14, laneOffset: -18, radius: 50, spin: -1, strength: 0.75, pattern: 'stationary', danger: false },
+                { frac: 0.32, laneOffset: 24, radius: 48, spin: 1, strength: 0.92, pattern: 'orbiting', driftAmp: 18, driftSpeed: 1.05, danger: true },
+                { frac: 0.50, laneOffset: -20, radius: 52, spin: -1, strength: 0.82, pattern: 'pulsing', driftSpeed: 1.2, danger: false },
+                { frac: 0.68, laneOffset: -24, radius: 48, spin: 1, strength: 0.96, pattern: 'oscillating', driftAxis: 'y', driftAmp: 22, driftSpeed: 1.15, danger: true },
+                { frac: 0.86, laneOffset: 16, radius: 50, spin: -1, strength: 0.84, pattern: 'orbiting', driftAmp: 16, driftSpeed: 1.0, danger: false }
             ],
             thermalZones: [
                 { x: 620, y: 615, width: 130, height: 45, deltaTemp: -5.5 }
@@ -545,10 +547,12 @@
                 { x: 990, y: 465, width: 115, height: 20 }
             ],
             eddies: [
-                { x: 330, y: 465, radius: 50, spin: 1 },
-                { x: 660, y: 325, radius: 52, spin: -1 },
-                { x: 990, y: 315, radius: 50, spin: 1 },
-                { x: 540, y: 220, radius: 48, spin: -1 }
+                { frac: 0.12, laneOffset: 18, radius: 48, spin: 1, strength: 0.84, pattern: 'pulsing', driftSpeed: 1.25, danger: false },
+                { frac: 0.26, laneOffset: -24, radius: 48, spin: -1, strength: 1.02, pattern: 'orbiting', driftAmp: 18, driftSpeed: 1.15, danger: true },
+                { frac: 0.44, laneOffset: 22, radius: 50, spin: 1, strength: 0.90, pattern: 'oscillating', driftAxis: 'diag', driftAmp: 22, driftSpeed: 1.1, danger: false },
+                { frac: 0.58, laneOffset: 24, radius: 48, spin: -1, strength: 1.08, pattern: 'pulsing', driftSpeed: 1.35, danger: true },
+                { frac: 0.74, laneOffset: -20, radius: 50, spin: 1, strength: 0.94, pattern: 'orbiting', driftAmp: 20, driftSpeed: 1.2, danger: false },
+                { frac: 0.90, laneOffset: -24, radius: 46, spin: -1, strength: 1.12, pattern: 'oscillating', driftAxis: 'y', driftAmp: 20, driftSpeed: 1.25, danger: true }
             ],
             thermalZones: [
                 { x: 380, y: 615, width: 120, height: 45, deltaTemp: 7.5 },
@@ -693,6 +697,10 @@
         State.unsafeTiltWarning = false;
         StateActions.setCargoLoad(levelData.cargoType || 'tide_vial');
         StateActions.syncPlayerPosition(levelData.spawn.x, levelData.spawn.y);
+
+        if (Tidepool.Eddies && typeof Tidepool.Eddies.resetForLevel === 'function') {
+            Tidepool.Eddies.resetForLevel(levelData);
+        }
 
         if (Tidepool.Player && typeof Tidepool.Player.reset === 'function') {
             Tidepool.Player.reset(levelData.spawn);

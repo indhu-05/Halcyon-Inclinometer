@@ -160,6 +160,19 @@
             pendulumLengthMultiplier: 1,
             thermalDampingFactor: 1,
             thermalStabilityOffset: 0,
+            eddies: {
+                activeList: [],
+                inEddy: false,
+                inDangerZone: false,
+                activeCount: 0,
+                flowX: 0,
+                flowY: 0,
+                currentIntensity: 0, // 0..1 normalized current strength at player
+                flowAngleDeg: 0,
+                spinTorque: 0,
+                stabilityPenalty: 0,
+                dangerMessage: ''
+            },
             tideTimer: CONFIG.ENVIRONMENT.DEFAULT_TIDE_TIMER,
             gameStatus: CONFIG.STATUS.MENU,
 
@@ -253,6 +266,19 @@
         GameState.pendulumLengthMultiplier = fresh.pendulumLengthMultiplier;
         GameState.thermalDampingFactor = fresh.thermalDampingFactor;
         GameState.thermalStabilityOffset = fresh.thermalStabilityOffset;
+        GameState.eddies = {
+            activeList: [],
+            inEddy: false,
+            inDangerZone: false,
+            activeCount: 0,
+            flowX: 0,
+            flowY: 0,
+            currentIntensity: 0,
+            flowAngleDeg: 0,
+            spinTorque: 0,
+            stabilityPenalty: 0,
+            dangerMessage: ''
+        };
         GameState.tideTimer = fresh.tideTimer;
         GameState.gameStatus = targetStatus || CONFIG.STATUS.READY;
         GameState.transition.previousStatus = GameState.gameStatus;

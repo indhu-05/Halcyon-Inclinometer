@@ -10,7 +10,7 @@
 
     const CONFIG = Object.freeze({
         GAME_TITLE: 'Tidepool Eddy Inclinometer',
-        VERSION: '0.12.0-phase12',
+        VERSION: '0.13.0-phase13',
 
         STORAGE_KEY: 'tidepool_eddy_inclinometer_v1',
 
@@ -204,6 +204,17 @@
             MAX_DAMPING_INCREASE: 0.18,  // Slightly stiffer/tighter damping during cool phase
             MAX_STABILITY_OFFSET: 7.0,   // Gentle <=7% cargo stability shift during peak warm phase
             MAX_CONTRACTION_STABILITY_OFFSET: 5.5 // Gentle <=5.5% stability shift during peak cool phase
+        }),
+
+        // Tidepool water currents & eddy mechanics
+        EDDIES: Object.freeze({
+            MAX_PARTICLES: 42,         // Pre-allocated particle pool size for 60fps mobile performance
+            PLAYER_PUSH_SCALE: 88,     // Controlled path-speed push/drag from eddy currents (px/s^2)
+            LATERAL_DRIFT_SCALE: 18,   // Gentle lateral current drift along path normal (px/s)
+            RIG_TILT_GAIN: 11.5,       // Max tilt influence from normal/strong eddy swirl (deg)
+            DANGER_TILT_MULT: 1.45,    // Extra tilt/disturbance inside dangerous eddy zones
+            STABILITY_DRAIN_RATE: 18,  // Temporary cargo disturbance rate inside eddies
+            STABILITY_RECOVER_RATE: 24 // Smooth recovery rate once clear of eddies
         }),
 
         // Neat coastal visual palette (soft blue, sea green, sandy beige, natural rock)
