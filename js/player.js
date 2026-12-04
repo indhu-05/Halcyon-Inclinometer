@@ -1,13 +1,16 @@
 /**
  * player.js
- * Player entity controller composing reusable sprite classes (Eddy, InclinometerRig,
- * PlumbBob, and Cargo) driven by centralized State and independent Physics calculations.
+ * Player entity controller navigating along smooth switchback coastal routes,
+ * clamped within visible path boundaries, tracking checkpoints and distance,
+ * and coupling slopes, sharp turns, and uneven terrain to rig/plumb-bob physics.
  */
 (function (global) {
     'use strict';
 
     const Tidepool = (global.Tidepool = global.Tidepool || {});
-    const { CONFIG, State, StateActions, Physics, Collision, Sprites } = Tidepool;
+    const { CONFIG, State, StateActions, Physics, Path, Sprites } = Tidepool;
+
+    const MAX_LATERAL_OFFSET = 8;
 
     const characterSprite = new Sprites.PlayerCharacterSprite({
         x: CONFIG.PLAYER.START_X - 24,
@@ -40,6 +43,9 @@
         y: CONFIG.PLAYER.START_Y,
         vx: 0,
         vy: 0,
+        pathDistance: 0,
+        pathSpeed: 0,
+        lateralOffset: 0,
         radius: CONFIG.PLAYER.RADIUS,
         bobPhase: 0,
         facing: 1,
@@ -76,7 +82,6 @@
             rigSprite.balanceZone = State.balanceZone;
             rigSprite.instabilityWarning = State.instabilityWarning;
 
-            // Cargo remains securely attached to the rig deck (no independent drift)
             const deckPos = rigSprite.getCargoDeckWorldPosition();
             cargoSprite.setScale(s);
             cargoSprite.facing = this.facing;
@@ -96,28 +101,16 @@
             plumbBobSprite.setRotation(plumbAngleRad);
         },
 
-        /**
-         * Adjusts uniform scale across Eddy, Rig, Plumb-Bob, and Cargo sprites.
-         * @param {number} scale
-         */
         setScale(scale) {
             this.spriteScale = Math.max(0.4, Math.min(2.0, scale));
             this.syncSprites(0);
         },
 
-        /**
-         * Adjusts cargo load type or custom weight/offset dynamically.
-         * @param {Object|string} cargoSpec
-         */
         setCargoLoad(cargoSpec) {
             StateActions.setCargoLoad(cargoSpec);
             this.syncSprites(0);
         },
 
-        /**
-         * Returns combined world-space collider bounds prepared for future phases.
-         * @returns {{ x: number, y: number, width: number, height: number, radius: number }}
-         */
         getColliderBounds() {
             const s = this.spriteScale;
             const w = CONFIG.PLAYER.HITBOX_WIDTH * s;
@@ -132,7 +125,7 @@
         },
 
         /**
-         * Resets the player entity, pendulum state, and sprites to a spawn coordinate.
+         * Resets player position, route progress, pendulum state, and sprites.
          * @param {{ x: number, y: number }} [spawn]
          */
         reset(spawn) {
@@ -141,6 +134,9 @@
             this.y = target.y;
             this.vx = 0;
             this.vy = 0;
+            this.pathDistance = 0;
+            this.pathSpeed = 0;
+            this.lateralOffset = 0;
             this.bobPhase = 0;
             this.facing = 1;
             warningCooldown = 0;
@@ -160,8 +156,8 @@
         },
 
         /**
-         * Updates player movement, cargo CoM & load distribution tilt,
-         * plumb-bob pendulum physics, gradual balance recovery, and sprite animations.
+         * Updates path-locked navigation, checkpoint detection, slope/turn/uneven
+         * inclinometer physics, and sprite animations.
          * @param {number} dt - Delta time in seconds
          * @param {{ x: number, y: number }} inputAxis - Normalized input vector
          * @param {Object} levelData - Active level configuration
@@ -188,6 +184,7 @@
             if (isTerminalState) {
                 this.vx = 0;
                 this.vy = 0;
+                this.pathSpeed = 0;
                 characterSprite.vx = 0;
                 characterSprite.vy = 0;
                 rigSprite.vx = 0;
@@ -195,51 +192,98 @@
                 return;
             }
 
-            if (State.gameStatus === CONFIG.STATUS.PLAYING) {
-                if (Math.abs(inputAxis.x) > 0.1) {
-                    this.facing = inputAxis.x > 0 ? 1 : -1;
-                }
+            const route = levelData && levelData.route ? levelData.route : null;
 
-                const prevVx = this.vx;
+            if (State.gameStatus === CONFIG.STATUS.PLAYING && route) {
+                const prevSpeed = this.pathSpeed;
                 const prevBalance = State.balance;
 
-                // Smooth acceleration & deceleration modulated by cargo mass
+                // Smooth forward/backward acceleration along the switchback route
                 const massAccelScale = 1 / (1 + Math.max(0, comInfo.weightRatio - 0.5) * 0.12);
-                const accelRate = 640 * massAccelScale;
+                const accelRate = 620 * massAccelScale;
                 const decelRate = 480;
                 const maxSpeed = CONFIG.PHYSICS.MAX_SPEED * (1 / (1 + Math.max(0, comInfo.weightRatio - 0.6) * 0.08));
 
-                // Gentle path-following elevation assist when moving horizontally without vertical input
-                const effectiveAxis = { x: inputAxis.x, y: inputAxis.y };
-                if (Math.abs(inputAxis.x) > 0.05 && Math.abs(inputAxis.y) < 0.05 && levelData) {
-                    const pathY = Physics.samplePathTargetY(this.x, levelData.windingPath);
-                    if (typeof pathY === 'number') {
-                        effectiveAxis.y = Physics.clamp((pathY - this.y) / 48, -0.65, 0.65);
+                const pathVel = { vx: this.pathSpeed, vy: 0 };
+                Physics.stepSmoothVelocity(
+                    pathVel,
+                    { x: inputAxis.x, y: 0 },
+                    accelRate,
+                    decelRate,
+                    maxSpeed,
+                    dt
+                );
+                this.pathSpeed = pathVel.vx;
+
+                // Advance along route and enforce route start/end boundaries
+                this.pathDistance += this.pathSpeed * dt;
+                if (this.pathDistance <= 0) {
+                    this.pathDistance = 0;
+                    if (this.pathSpeed < 0) this.pathSpeed = 0;
+                } else if (this.pathDistance >= route.totalLength) {
+                    this.pathDistance = route.totalLength;
+                    if (this.pathSpeed > 0) this.pathSpeed = 0;
+                }
+
+                // Subtle lateral adjustment strictly inside visible path boundaries
+                if (Math.abs(inputAxis.y) > 0.05) {
+                    this.lateralOffset = Physics.clamp(
+                        this.lateralOffset + inputAxis.y * 42 * dt,
+                        -MAX_LATERAL_OFFSET,
+                        MAX_LATERAL_OFFSET
+                    );
+                } else {
+                    // Gentle centering inside the path corridor
+                    this.lateralOffset = Physics.lerp(this.lateralOffset, 0, Physics.clamp(dt * 2.2, 0, 1));
+                }
+
+                // Sample exact position, tangent, slope, curvature & roughness along switchback
+                const sample = Path.sampleAtDistance(route, this.pathDistance);
+                this.x = sample.x + sample.normalX * this.lateralOffset;
+                this.y = sample.y + sample.normalY * this.lateralOffset;
+                this.vx = sample.tangentX * this.pathSpeed;
+                this.vy = sample.tangentY * this.pathSpeed;
+
+                if (Math.abs(sample.tangentX) > 0.16) {
+                    this.facing = sample.tangentX >= 0 ? 1 : -1;
+                }
+
+                // Checkpoints along the switchback route
+                const checkpoints = route.checkpoints || [];
+                for (let i = 0; i < checkpoints.length; i++) {
+                    const cp = checkpoints[i];
+                    if (this.pathDistance >= cp.dist && State.reachedCheckpointIds.indexOf(cp.id) === -1) {
+                        State.reachedCheckpointIds.push(cp.id);
+                        State.checkpointsReached = State.reachedCheckpointIds.length;
+                        if (Tidepool.Audio && typeof Tidepool.Audio.playCheckpoint === 'function') {
+                            Tidepool.Audio.playCheckpoint();
+                        }
                     }
                 }
 
-                Physics.stepSmoothVelocity(this, effectiveAxis, accelRate, decelRate, maxSpeed, dt);
+                // Sync route telemetry to centralized State
+                State.pathDistance = this.pathDistance;
+                State.pathTotalDistance = route.totalLength;
+                State.pathDistanceMeters = sample.meters;
+                State.pathTotalMeters = route.totalMeters;
+                State.pathProgress = route.totalLength > 0 ? (this.pathDistance / route.totalLength) * 100 : 0;
+                State.pathLateralOffset = this.lateralOffset;
+                State.pathSlopeDeg = sample.slopeDeg;
+                State.pathCurvature = sample.curvature;
+                State.pathRoughness = sample.roughness;
+                State.pathSegmentType = sample.segmentType;
 
-                this.x += this.vx * dt;
-                this.y += this.vy * dt;
-
-                Collision.resolvePlatformCollisions(this, levelData ? levelData.platforms : []);
-                Collision.clampEntityToTidepool(this);
-
-                const horizontalAccel = dt > 0 ? (this.vx - prevVx) / dt : 0;
-
-                // Uneven path & cargo load distribution tilt
-                const terrain = Physics.computeTerrainTilt(
-                    this.x,
-                    this.y,
-                    this.vx,
-                    this.vy,
+                const pathAccel = dt > 0 ? (this.pathSpeed - prevSpeed) / dt : 0;
+                const pathForces = Physics.computePathTiltAndForces(
+                    sample,
+                    this.pathSpeed,
+                    pathAccel,
                     levelData,
                     State.elapsedTime,
                     comInfo
                 );
 
-                // Gradual recovery boost when player actively counter-steers against tilt
+                // Gradual recovery boost when player eases or counter-steers against tilt
                 const isCounterSteering =
                     (State.balance > 4 && inputAxis.x < -0.1) ||
                     (State.balance < -4 && inputAxis.x > 0.1);
@@ -248,22 +292,28 @@
 
                 State.balance = Physics.updateInclinometerBalance(
                     State.balance,
-                    terrain.targetRigTiltDeg,
+                    pathForces.targetRigTiltDeg,
                     dt,
                     recoveryMult
                 );
 
                 const rigTiltRate = dt > 0 ? (State.balance - prevBalance) / dt : 0;
-                Physics.stepPendulumPhysics(State, horizontalAccel, rigTiltRate, dt, comInfo);
+                Physics.stepPendulumPhysics(State, pathForces.effectivePendulumAccel, rigTiltRate, dt, comInfo);
 
-                const speed = Math.hypot(this.vx, this.vy);
+                const speed = Math.abs(this.pathSpeed);
                 const stabilityInfo = Physics.evaluateBalanceStability(
                     State.balance,
                     State.plumbBobAngle,
                     levelData,
                     State.cargo,
                     comInfo,
-                    { speed: speed, vx: this.vx, inputX: inputAxis.x }
+                    {
+                        speed: speed,
+                        vx: this.pathSpeed,
+                        inputX: inputAxis.x,
+                        curvature: sample.curvature,
+                        roughness: sample.roughness
+                    }
                 );
 
                 const wasUnsafe = State.unsafeTiltWarning;
@@ -311,7 +361,7 @@
             const isIdleState =
                 State.gameStatus === CONFIG.STATUS.READY ||
                 State.gameStatus === CONFIG.STATUS.MENU;
-            const idleBob = isIdleState ? Math.sin(this.bobPhase) * 3.5 : Math.sin(this.bobPhase * 0.9) * 1.1;
+            const idleBob = isIdleState ? Math.sin(this.bobPhase) * 3.5 : Math.sin(this.bobPhase * 0.9) * 1.0;
 
             this.syncSprites(idleBob);
 
@@ -327,10 +377,6 @@
             plumbBobSprite.update(dt, plumbAngleRad);
         },
 
-        /**
-         * Renders the assembled rig, rigidly attached cargo, plumb-bob, and Eddy sprites.
-         * @param {CanvasRenderingContext2D} ctx
-         */
         render(ctx) {
             if (State.deltaTime === 0) {
                 this.syncSprites(0);

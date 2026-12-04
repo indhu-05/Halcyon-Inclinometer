@@ -320,6 +320,61 @@
     }
 
     /**
+     * Computes rig tilt and effective horizontal/centrifugal acceleration from
+     * path slope, sharp switchback curvature, uneven terrain roughness, and cargo CoM.
+     * @param {Object} pathSample - Sampled route state from Tidepool.Path.sampleAtDistance
+     * @param {number} pathSpeed - Signed scalar speed along route (px/s)
+     * @param {number} pathAccel - Scalar acceleration along route (px/s^2)
+     * @param {Object} levelData
+     * @param {number} time
+     * @param {Object} [comInfo]
+     * @returns {{ targetRigTiltDeg: number, effectivePendulumAccel: number }}
+     */
+    function computePathTiltAndForces(pathSample, pathSpeed, pathAccel, levelData, time, comInfo) {
+        const maxTilt = CONFIG.PHYSICS.MAX_TILT_DEG;
+        const difficulty = levelData && typeof levelData.difficulty === 'number' ? levelData.difficulty : 1;
+        const speedRatio = clamp(Math.abs(pathSpeed) / CONFIG.PHYSICS.MAX_SPEED, 0, 1);
+
+        // 1. Slope tilt along uphill/downhill segments
+        const slopeDeg = pathSample ? clamp(pathSample.slopeDeg * 0.58, -24, 24) : 0;
+
+        // 2. Sharp switchback turn lean & centrifugal pendulum kick
+        const curvature = pathSample ? pathSample.curvature : 0;
+        const turnLeanDeg = clamp(curvature * pathSpeed * 1.45, -18, 18);
+        const turnCentrifugalAccel = curvature * pathSpeed * Math.abs(pathSpeed) * 0.095;
+
+        // 3. Uneven terrain cobblestone bumps (strongest when moving over rough spans)
+        const roughness = pathSample ? pathSample.roughness : 0.1;
+        const dist = pathSample ? pathSample.dist : 0;
+        const bumpWave =
+            Math.sin(dist * 0.17) * (roughness * (4.8 + difficulty * 0.75)) +
+            Math.cos(dist * 0.31) * (roughness * 2.2);
+        const bumpTilt = bumpWave * clamp(speedRatio + 0.1, 0.1, 1.0);
+        const bumpAccelKick = Math.cos(dist * 0.17) * roughness * speedRatio * 140;
+
+        // 4. Cargo load bias, CoM overturning moment & velocity lean
+        const loadBias = comInfo ? comInfo.loadTiltBiasDeg : 0;
+        const loadMoment = comInfo ? comInfo.momentDeg : 0;
+        const weightAmplify = comInfo ? 1 + comInfo.comY * comInfo.weightRatio * 0.22 : 1;
+        const velocityLean = clamp((pathSpeed * (pathSample ? pathSample.tangentX : 1)) / CONFIG.PHYSICS.MAX_SPEED, -1, 1) * 7.2;
+        const gentleSwell = Math.sin(time * 1.8) * 1.1;
+
+        const targetRigTiltDeg = clamp(
+            (slopeDeg + turnLeanDeg + bumpTilt + velocityLean) * weightAmplify + loadBias + loadMoment + gentleSwell,
+            -maxTilt,
+            maxTilt
+        );
+
+        const tangentAccelX = pathAccel * (pathSample ? pathSample.tangentX : 1);
+        const effectivePendulumAccel = tangentAccelX + turnCentrifugalAccel + bumpAccelKick;
+
+        return {
+            targetRigTiltDeg: targetRigTiltDeg,
+            effectivePendulumAccel: effectivePendulumAccel
+        };
+    }
+
+    /**
      * Evaluates rig balance stability and cargo load stability (0..100%),
      * status zone ('safe' | 'moderate' | 'critical'), and unsafe tilt warning.
      * @param {number} rigTiltDeg
@@ -348,7 +403,9 @@
         if (motionInfo) {
             const speedRatio = clamp((motionInfo.speed || 0) / P.MAX_SPEED, 0, 1);
             const reversing = (motionInfo.vx || 0) * (motionInfo.inputX || 0) < -18 ? 0.16 : 0;
-            motionStress = 1 + speedRatio * 0.15 + reversing;
+            const turnStress = Math.min(0.22, Math.abs(motionInfo.curvature || 0) * (motionInfo.speed || 0) * 0.025);
+            const roughStress = (motionInfo.roughness || 0) * speedRatio * 0.14;
+            motionStress = 1 + speedRatio * 0.14 + reversing + turnStress + roughStress;
         }
 
         const balanceStability = clamp(100 * (1 - (excursion * weightStress) / criticalLimit), 0, 100);
@@ -391,6 +448,7 @@
         computeCargoCenterOfMass,
         updateInclinometerBalance,
         computeTerrainTilt,
+        computePathTiltAndForces,
         stepPendulumPhysics,
         evaluateBalanceStability
     };

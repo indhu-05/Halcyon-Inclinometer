@@ -214,6 +214,75 @@
     }
 
     /**
+     * Renders a sleek bottom-center route distance and checkpoint progress pill.
+     * @param {CanvasRenderingContext2D} ctx
+     */
+    function renderRouteProgressPill(ctx) {
+        const { LOGICAL_WIDTH: W, LOGICAL_HEIGHT: H } = CONFIG.CANVAS;
+        const { PALETTE } = CONFIG;
+
+        const pillW = 380;
+        const pillH = 38;
+        const pillX = (W - pillW) / 2;
+        const pillY = H - pillH - 14;
+
+        drawPanel(ctx, pillX, pillY, pillW, pillH);
+
+        const distM = Math.max(0, Math.round(State.pathDistanceMeters || 0));
+        const totalM = Math.max(1, Math.round(State.pathTotalMeters || 1));
+        const pct = Math.max(0, Math.min(100, State.pathProgress || 0));
+
+        ctx.fillStyle = PALETTE.TEXT_MUTED;
+        ctx.font = '600 11px "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('DIST', pillX + 14, pillY + 23);
+
+        ctx.fillStyle = PALETTE.TEXT_LIGHT;
+        ctx.font = '700 12px "Segoe UI", sans-serif';
+        ctx.fillText(distM + ' / ' + totalM + ' m', pillX + 48, pillY + 23);
+
+        // Route progress track
+        const barX = pillX + 136;
+        const barY = pillY + 15;
+        const barW = 110;
+        const barH = 8;
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        traceRoundedRect(ctx, barX, barY, barW, barH, 4);
+        ctx.fill();
+
+        if (pct > 0) {
+            const fillW = Math.max(barH, (barW * pct) / 100);
+            ctx.fillStyle = PALETTE.BRASS;
+            traceRoundedRect(ctx, barX, barY, Math.min(barW, fillW), barH, 4);
+            ctx.fill();
+        }
+
+        // Checkpoint progress label & indicator dots
+        const reached = State.checkpointsReached || 0;
+        const totalCp = State.totalCheckpoints || 0;
+
+        ctx.fillStyle = PALETTE.TEXT_MUTED;
+        ctx.font = '600 11px "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('CP ' + reached + '/' + totalCp, pillX + 258, pillY + 23);
+
+        const dotStartX = pillX + 312;
+        for (let i = 0; i < totalCp; i++) {
+            const isReached = i < reached;
+            const dx = dotStartX + i * 15;
+            const dy = pillY + 19;
+            ctx.fillStyle = isReached ? '#4cd98a' : 'rgba(255, 255, 255, 0.2)';
+            ctx.strokeStyle = isReached ? '#a9f5b4' : 'rgba(154, 209, 222, 0.45)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(dx, dy, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        }
+    }
+
+    /**
      * Renders a minimal warning pill below the HUD bar when cargo approaches unsafe tilt.
      * @param {CanvasRenderingContext2D} ctx
      */
@@ -430,7 +499,8 @@
         ctx.font = '700 13px "Segoe UI", sans-serif';
         ctx.fillText(State.gameStatus.toUpperCase().replace('_', ' '), 1166, topY + 40, 84);
 
-        // 8. Unsafe Cargo Tilt Warning Pill & Modal Overlays
+        // 8. Route Progress, Unsafe Cargo Tilt Warning Pill & Modal Overlays
+        renderRouteProgressPill(ctx);
         renderUnsafeWarningBanner(ctx);
         renderStatusOverlay(ctx, levelData);
 

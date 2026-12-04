@@ -1,24 +1,24 @@
 /**
  * levels.js
- * Seven-level progression architecture and per-level coastal cove environment
- * themes, winding transport paths, rocky tidepools, and reusable prop layouts.
+ * Seven-level progression architecture featuring reusable switchback path layouts,
+ * coastal cove environment themes, checkpoints, and cargo configurations.
  */
 (function (global) {
     'use strict';
 
     const Tidepool = (global.Tidepool = global.Tidepool || {});
-    const { State, StateActions } = Tidepool;
+    const { State, StateActions, Path } = Tidepool;
+    const S = Path.Segments;
 
     /**
-     * Seven progressively challenging tidepool levels.
-     * Each level configures reusable coastal cove props (rocks, sea plants, shells)
-     * and palette tints while keeping the central playfield clean and legible.
+     * Seven progressively challenging tidepool levels with distinct switchback routes,
+     * slopes, sharp turns, uneven terrain sections, checkpoints, and coastal props.
      */
     const LEVEL_DEFINITIONS = [
         {
             id: 1,
             name: 'Sunlit Shallows',
-            subtitle: 'Calm coastal basin for inclinometer calibration',
+            subtitle: 'Gentle coastal S-curve with mild slopes and first uneven ridge',
             difficulty: 1,
             tideDuration: 95,
             baseTemperature: 19.0,
@@ -42,7 +42,7 @@
                 ],
                 plants: [
                     { x: 120, y: 642, height: 68, blades: 3, phase: 0.2 },
-                    { x: 465, y: 502, height: 42, blades: 2, phase: 1.1 },
+                    { x: 420, y: 525, height: 42, blades: 2, phase: 1.1 },
                     { x: 655, y: 646, height: 76, blades: 4, phase: 2.0 },
                     { x: 1135, y: 642, height: 64, blades: 3, phase: 2.9 }
                 ],
@@ -52,33 +52,34 @@
                     { x: 995, y: 670, scale: 0.95, kind: 'starfish', angle: 0.3 }
                 ]
             },
-            spawn: { x: 170, y: 340 },
-            goalZone: { x: 1120, y: 310, radius: 36 },
-            windingPath: [
-                { x: 130, y: 350 },
-                { x: 310, y: 385 },
-                { x: 520, y: 315 },
-                { x: 740, y: 370 },
-                { x: 960, y: 300 },
-                { x: 1140, y: 310 }
-            ],
+            routeSpec: {
+                start: { x: 135, y: 495 },
+                segments: [
+                    S.straight(205),
+                    S.uphill(255, 130),
+                    S.uneven(225, 0, 0.72),
+                    S.downhill(175, 95),
+                    S.uphill(145, 110)
+                ],
+                checkpointFractions: [0.34, 0.72]
+            },
             tidepools: [
                 { x: 310, y: 642, rx: 105, ry: 20 },
                 { x: 860, y: 646, rx: 120, ry: 22 }
             ],
             platforms: [
-                { x: 380, y: 500, width: 190, height: 28 },
-                { x: 740, y: 420, width: 180, height: 28 }
+                { x: 255, y: 525, width: 170, height: 22 },
+                { x: 700, y: 485, width: 175, height: 22 }
             ],
             eddies: [
-                { x: 600, y: 300, radius: 58, spin: 1 }
+                { x: 560, y: 260, radius: 54, spin: 1 }
             ],
             thermalZones: []
         },
         {
             id: 2,
             name: 'Barnacle Shelf',
-            subtitle: 'Stepped reef ledges with light cross-drift',
+            subtitle: 'Single-hairpin coastal switchback up to the upper shelf',
             difficulty: 2,
             tideDuration: 90,
             baseTemperature: 17.5,
@@ -103,7 +104,7 @@
                 ],
                 plants: [
                     { x: 165, y: 644, height: 72, blades: 3, phase: 0.4 },
-                    { x: 395, y: 522, height: 40, blades: 2, phase: 1.5 },
+                    { x: 380, y: 565, height: 40, blades: 2, phase: 1.5 },
                     { x: 530, y: 648, height: 82, blades: 4, phase: 2.3 },
                     { x: 965, y: 472, height: 44, blades: 2, phase: 0.8 },
                     { x: 1120, y: 642, height: 68, blades: 3, phase: 3.1 }
@@ -114,36 +115,37 @@
                     { x: 890, y: 674, scale: 1.0, kind: 'spiral', angle: 0.1 }
                 ]
             },
-            spawn: { x: 150, y: 420 },
-            goalZone: { x: 1130, y: 240, radius: 34 },
-            windingPath: [
-                { x: 120, y: 425 },
-                { x: 300, y: 450 },
-                { x: 510, y: 340 },
-                { x: 730, y: 405 },
-                { x: 950, y: 270 },
-                { x: 1145, y: 240 }
-            ],
+            routeSpec: {
+                start: { x: 140, y: 535 },
+                segments: [
+                    S.straight(340),
+                    S.uphill(380, 90),
+                    S.switchback(150, -140),
+                    S.uneven(-320, -25, 0.76),
+                    S.uphill(-360, 75)
+                ],
+                checkpointFractions: [0.26, 0.56, 0.82]
+            },
             tidepools: [
                 { x: 250, y: 644, rx: 95, ry: 18 },
                 { x: 670, y: 646, rx: 115, ry: 20 },
                 { x: 1020, y: 642, rx: 90, ry: 18 }
             ],
             platforms: [
-                { x: 310, y: 520, width: 170, height: 26 },
-                { x: 610, y: 380, width: 160, height: 26 },
-                { x: 890, y: 470, width: 170, height: 26 }
+                { x: 310, y: 565, width: 170, height: 22 },
+                { x: 610, y: 380, width: 160, height: 22 },
+                { x: 890, y: 470, width: 170, height: 22 }
             ],
             eddies: [
-                { x: 470, y: 270, radius: 60, spin: 1 },
-                { x: 820, y: 290, radius: 54, spin: -1 }
+                { x: 470, y: 200, radius: 52, spin: 1 },
+                { x: 760, y: 390, radius: 50, spin: -1 }
             ],
             thermalZones: []
         },
         {
             id: 3,
             name: 'Kelp Eddy',
-            subtitle: 'Interlocking coastal swirls amid swaying fronds',
+            subtitle: 'Double-hairpin Z-switchback weaving past coastal kelp fronds',
             difficulty: 3,
             tideDuration: 85,
             baseTemperature: 16.0,
@@ -169,7 +171,7 @@
                     { x: 130, y: 644, height: 92, blades: 4, phase: 0.1 },
                     { x: 255, y: 644, height: 78, blades: 3, phase: 1.4 },
                     { x: 520, y: 648, height: 98, blades: 4, phase: 2.2 },
-                    { x: 720, y: 522, height: 48, blades: 3, phase: 0.7 },
+                    { x: 720, y: 515, height: 48, blades: 3, phase: 0.7 },
                     { x: 765, y: 648, height: 88, blades: 3, phase: 1.9 },
                     { x: 1085, y: 644, height: 86, blades: 4, phase: 2.8 }
                 ],
@@ -179,36 +181,38 @@
                     { x: 1040, y: 672, scale: 0.9, kind: 'starfish', angle: -0.15 }
                 ]
             },
-            spawn: { x: 140, y: 300 },
-            goalZone: { x: 1135, y: 420, radius: 32 },
-            windingPath: [
-                { x: 115, y: 305 },
-                { x: 290, y: 350 },
-                { x: 520, y: 275 },
-                { x: 740, y: 410 },
-                { x: 955, y: 375 },
-                { x: 1145, y: 420 }
-            ],
+            routeSpec: {
+                start: { x: 150, y: 550 },
+                segments: [
+                    S.uphill(410, 65),
+                    S.uneven(315, -20, 0.8),
+                    S.switchback(150, -125),
+                    S.uphill(-455, 45),
+                    S.switchback(-165, -105),
+                    S.downhill(355, 55),
+                    S.straight(345)
+                ],
+                checkpointFractions: [0.25, 0.54, 0.82]
+            },
             tidepools: [
                 { x: 370, y: 644, rx: 110, ry: 20 },
                 { x: 910, y: 646, rx: 105, ry: 19 }
             ],
             platforms: [
-                { x: 340, y: 430, width: 150, height: 26 },
-                { x: 640, y: 520, width: 170, height: 26 },
-                { x: 880, y: 320, width: 150, height: 26 }
+                { x: 640, y: 515, width: 165, height: 22 },
+                { x: 860, y: 270, width: 150, height: 22 }
             ],
             eddies: [
-                { x: 430, y: 250, radius: 62, spin: 1 },
-                { x: 670, y: 330, radius: 64, spin: -1 },
-                { x: 960, y: 470, radius: 56, spin: 1 }
+                { x: 320, y: 400, radius: 52, spin: 1 },
+                { x: 640, y: 390, radius: 56, spin: -1 },
+                { x: 960, y: 480, radius: 52, spin: 1 }
             ],
             thermalZones: []
         },
         {
             id: 4,
             name: 'Thermal Fissure',
-            subtitle: 'Warm seabed vents alter buoyancy and stability',
+            subtitle: 'Steep double-switchback across warm seabed terraces',
             difficulty: 4,
             tideDuration: 80,
             baseTemperature: 23.5,
@@ -233,8 +237,8 @@
                 ],
                 plants: [
                     { x: 120, y: 642, height: 74, blades: 3, phase: 0.6 },
-                    { x: 365, y: 542, height: 38, blades: 2, phase: 1.3 },
-                    { x: 905, y: 342, height: 42, blades: 2, phase: 2.1 },
+                    { x: 365, y: 545, height: 38, blades: 2, phase: 1.3 },
+                    { x: 905, y: 340, height: 42, blades: 2, phase: 2.1 },
                     { x: 990, y: 646, height: 78, blades: 3, phase: 2.7 }
                 ],
                 shells: [
@@ -243,29 +247,31 @@
                     { x: 1060, y: 670, scale: 0.9, kind: 'scallop', angle: 0.12 }
                 ]
             },
-            spawn: { x: 140, y: 480 },
-            goalZone: { x: 1140, y: 210, radius: 32 },
-            windingPath: [
-                { x: 115, y: 480 },
-                { x: 320, y: 455 },
-                { x: 540, y: 345 },
-                { x: 780, y: 390 },
-                { x: 980, y: 255 },
-                { x: 1150, y: 210 }
-            ],
+            routeSpec: {
+                start: { x: 145, y: 560 },
+                segments: [
+                    S.uphill(395, 90),
+                    S.downhill(315, 65),
+                    S.switchback(160, -145),
+                    S.uneven(-440, -60, 0.85),
+                    S.switchback(-160, -135),
+                    S.uneven(325, 25, 0.78),
+                    S.uphill(390, 40)
+                ],
+                checkpointFractions: [0.24, 0.53, 0.81]
+            },
             tidepools: [
                 { x: 260, y: 644, rx: 95, ry: 18 },
                 { x: 640, y: 646, rx: 120, ry: 22 }
             ],
             platforms: [
-                { x: 290, y: 540, width: 140, height: 24 },
-                { x: 540, y: 410, width: 150, height: 24 },
-                { x: 830, y: 340, width: 145, height: 24 }
+                { x: 290, y: 545, width: 140, height: 22 },
+                { x: 830, y: 340, width: 145, height: 22 }
             ],
             eddies: [
-                { x: 420, y: 280, radius: 60, spin: -1 },
-                { x: 710, y: 490, radius: 66, spin: 1 },
-                { x: 990, y: 260, radius: 58, spin: -1 }
+                { x: 320, y: 380, radius: 52, spin: -1 },
+                { x: 660, y: 420, radius: 54, spin: 1 },
+                { x: 970, y: 260, radius: 52, spin: -1 }
             ],
             thermalZones: [
                 { x: 580, y: 610, width: 120, height: 50, deltaTemp: 6.5 }
@@ -274,7 +280,7 @@
         {
             id: 5,
             name: 'Riptide Gorge',
-            subtitle: 'Compressed basalt channels accelerate tidal surge',
+            subtitle: 'Descending and climbing canyon switchbacks through basalt ridges',
             difficulty: 5,
             tideDuration: 75,
             baseTemperature: 14.5,
@@ -308,31 +314,31 @@
                     { x: 990, y: 672, scale: 0.9, kind: 'starfish', angle: -0.1 }
                 ]
             },
-            spawn: { x: 135, y: 260 },
-            goalZone: { x: 1145, y: 500, radius: 30 },
-            windingPath: [
-                { x: 110, y: 265 },
-                { x: 305, y: 315 },
-                { x: 530, y: 320 },
-                { x: 755, y: 410 },
-                { x: 970, y: 430 },
-                { x: 1155, y: 500 }
-            ],
+            routeSpec: {
+                start: { x: 155, y: 200 },
+                segments: [
+                    S.downhill(380, 60),
+                    S.uneven(340, 20, 0.88),
+                    S.switchback(155, 130),
+                    S.downhill(-460, 45),
+                    S.switchback(-165, 115),
+                    S.uphill(710, 45)
+                ],
+                checkpointFractions: [0.26, 0.55, 0.83]
+            },
             tidepools: [
                 { x: 450, y: 646, rx: 110, ry: 20 },
                 { x: 880, y: 644, rx: 100, ry: 18 }
             ],
             platforms: [
-                { x: 280, y: 370, width: 135, height: 24 },
-                { x: 510, y: 240, width: 140, height: 24 },
-                { x: 730, y: 480, width: 145, height: 24 },
-                { x: 940, y: 340, width: 130, height: 24 }
+                { x: 280, y: 370, width: 135, height: 22 },
+                { x: 730, y: 482, width: 145, height: 22 }
             ],
             eddies: [
-                { x: 390, y: 500, radius: 64, spin: 1 },
-                { x: 610, y: 360, radius: 62, spin: -1 },
-                { x: 850, y: 230, radius: 58, spin: 1 },
-                { x: 1020, y: 480, radius: 55, spin: -1 }
+                { x: 360, y: 480, radius: 54, spin: 1 },
+                { x: 620, y: 260, radius: 52, spin: -1 },
+                { x: 880, y: 230, radius: 50, spin: 1 },
+                { x: 1020, y: 490, radius: 50, spin: -1 }
             ],
             thermalZones: [
                 { x: 450, y: 615, width: 110, height: 45, deltaTemp: -4.0 }
@@ -341,7 +347,7 @@
         {
             id: 6,
             name: 'Twilight Trench',
-            subtitle: 'Deep cold pocket with rapid ebb tide countdown',
+            subtitle: 'Three-tier coastal zig-zag with steep climbs and rough causeways',
             difficulty: 6,
             tideDuration: 70,
             baseTemperature: 11.0,
@@ -366,7 +372,7 @@
                 ],
                 plants: [
                     { x: 130, y: 644, height: 84, blades: 3, phase: 0.5 },
-                    { x: 515, y: 422, height: 38, blades: 2, phase: 1.6 },
+                    { x: 515, y: 435, height: 38, blades: 2, phase: 1.6 },
                     { x: 870, y: 646, height: 78, blades: 3, phase: 2.2 },
                     { x: 1095, y: 644, height: 70, blades: 3, phase: 3.0 }
                 ],
@@ -376,32 +382,32 @@
                     { x: 1030, y: 674, scale: 1.0, kind: 'scallop', angle: 0.18 }
                 ]
             },
-            spawn: { x: 130, y: 500 },
-            goalZone: { x: 1150, y: 190, radius: 28 },
-            windingPath: [
-                { x: 110, y: 500 },
-                { x: 295, y: 470 },
-                { x: 500, y: 360 },
-                { x: 710, y: 365 },
-                { x: 940, y: 270 },
-                { x: 1160, y: 190 }
-            ],
+            routeSpec: {
+                start: { x: 160, y: 555 },
+                segments: [
+                    S.uphill(360, 35),
+                    S.uneven(370, -15, 0.9),
+                    S.switchback(150, -125),
+                    S.uphill(-470, 25),
+                    S.switchback(-165, -125),
+                    S.uneven(460, -25, 0.92),
+                    S.uphill(255, 25)
+                ],
+                checkpointFractions: [0.2, 0.44, 0.68, 0.88]
+            },
             tidepools: [
                 { x: 350, y: 645, rx: 100, ry: 18 },
                 { x: 710, y: 646, rx: 120, ry: 20 }
             ],
             platforms: [
-                { x: 270, y: 560, width: 120, height: 22 },
-                { x: 460, y: 420, width: 125, height: 22 },
-                { x: 680, y: 300, width: 120, height: 22 },
-                { x: 910, y: 450, width: 125, height: 22 }
+                { x: 460, y: 435, width: 125, height: 20 },
+                { x: 910, y: 465, width: 125, height: 20 }
             ],
             eddies: [
-                { x: 360, y: 310, radius: 64, spin: -1 },
-                { x: 570, y: 520, radius: 64, spin: 1 },
-                { x: 760, y: 430, radius: 60, spin: -1 },
-                { x: 950, y: 260, radius: 62, spin: 1 },
-                { x: 1050, y: 540, radius: 52, spin: -1 }
+                { x: 320, y: 450, radius: 52, spin: -1 },
+                { x: 660, y: 445, radius: 52, spin: 1 },
+                { x: 760, y: 295, radius: 52, spin: -1 },
+                { x: 1020, y: 310, radius: 50, spin: 1 }
             ],
             thermalZones: [
                 { x: 620, y: 615, width: 130, height: 45, deltaTemp: -5.5 }
@@ -410,7 +416,7 @@
         {
             id: 7,
             name: 'Abyssal Maelstrom',
-            subtitle: 'Mastery trial across converging tidepool vortices',
+            subtitle: 'Four-tier master switchback across rough reef causeways',
             difficulty: 7,
             tideDuration: 65,
             baseTemperature: 26.0,
@@ -435,8 +441,8 @@
                 plants: [
                     { x: 120, y: 644, height: 86, blades: 4, phase: 0.2 },
                     { x: 265, y: 646, height: 72, blades: 3, phase: 1.1 },
-                    { x: 690, y: 522, height: 38, blades: 2, phase: 1.9 },
-                    { x: 1045, y: 462, height: 36, blades: 2, phase: 2.6 },
+                    { x: 690, y: 505, height: 38, blades: 2, phase: 1.9 },
+                    { x: 1045, y: 465, height: 36, blades: 2, phase: 2.6 },
                     { x: 1145, y: 644, height: 82, blades: 3, phase: 3.2 }
                 ],
                 shells: [
@@ -445,34 +451,34 @@
                     { x: 1020, y: 672, scale: 0.95, kind: 'spiral', angle: -0.25 }
                 ]
             },
-            spawn: { x: 125, y: 360 },
-            goalZone: { x: 1155, y: 360, radius: 26 },
-            windingPath: [
-                { x: 105, y: 360 },
-                { x: 280, y: 410 },
-                { x: 480, y: 325 },
-                { x: 680, y: 415 },
-                { x: 890, y: 320 },
-                { x: 1165, y: 360 }
-            ],
+            routeSpec: {
+                start: { x: 160, y: 560 },
+                segments: [
+                    S.uneven(380, -15, 0.92),
+                    S.uphill(360, 25),
+                    S.switchback(155, -115),
+                    S.uneven(-480, -20, 0.95),
+                    S.switchback(-165, -115),
+                    S.uphill(480, 20),
+                    S.switchback(155, -75),
+                    S.uneven(-440, 10, 0.98),
+                    S.straight(-275)
+                ],
+                checkpointFractions: [0.2, 0.44, 0.68, 0.88]
+            },
             tidepools: [
                 { x: 420, y: 646, rx: 115, ry: 20 },
                 { x: 860, y: 646, rx: 115, ry: 20 }
             ],
             platforms: [
-                { x: 260, y: 480, width: 115, height: 22 },
-                { x: 440, y: 270, width: 115, height: 22 },
-                { x: 640, y: 520, width: 115, height: 22 },
-                { x: 830, y: 260, width: 115, height: 22 },
-                { x: 990, y: 460, width: 115, height: 22 }
+                { x: 640, y: 505, width: 115, height: 20 },
+                { x: 990, y: 465, width: 115, height: 20 }
             ],
             eddies: [
-                { x: 330, y: 300, radius: 66, spin: 1 },
-                { x: 520, y: 440, radius: 66, spin: -1 },
-                { x: 690, y: 270, radius: 64, spin: 1 },
-                { x: 830, y: 460, radius: 64, spin: -1 },
-                { x: 990, y: 290, radius: 60, spin: 1 },
-                { x: 1080, y: 530, radius: 54, spin: -1 }
+                { x: 330, y: 465, radius: 50, spin: 1 },
+                { x: 660, y: 325, radius: 52, spin: -1 },
+                { x: 990, y: 315, radius: 50, spin: 1 },
+                { x: 540, y: 220, radius: 48, spin: -1 }
             ],
             thermalZones: [
                 { x: 380, y: 615, width: 120, height: 45, deltaTemp: 7.5 },
@@ -481,43 +487,50 @@
         }
     ];
 
-    /**
-     * Retrieves level metadata by 1-based level number.
-     * Clamps out-of-range indices safely.
-     * @param {number} levelNumber
-     * @returns {Object}
-     */
+    // Pre-build smooth switchback routes and expose spawn/goalZone/windingPath for all modules
+    for (let i = 0; i < LEVEL_DEFINITIONS.length; i++) {
+        const def = LEVEL_DEFINITIONS[i];
+        def.route = Path.buildRoute(def.routeSpec);
+        def.spawn = { x: def.route.start.x, y: def.route.start.y };
+        def.goalZone = {
+            x: def.route.end.x,
+            y: def.route.end.y,
+            radius: Math.max(26, 36 - i * 1.5)
+        };
+        def.windingPath = def.route.samples;
+    }
+
     function getLevel(levelNumber) {
         const clamped = Math.max(1, Math.min(LEVEL_DEFINITIONS.length, levelNumber | 0));
         return LEVEL_DEFINITIONS[clamped - 1];
     }
 
-    /**
-     * Returns the total number of supported levels.
-     * @returns {number}
-     */
     function getTotalLevels() {
         return LEVEL_DEFINITIONS.length;
     }
 
-    /**
-     * Returns the currently active level definition from centralized State.
-     * @returns {Object}
-     */
     function getCurrentLevelData() {
         return getLevel(State.level);
     }
 
-    /**
-     * Applies a level's baseline parameters to centralized State.
-     * @param {number} levelNumber
-     * @returns {Object} Loaded level data
-     */
     function loadLevel(levelNumber) {
         const levelData = getLevel(levelNumber);
         State.level = levelData.id;
         State.tideTimer = levelData.tideDuration;
         State.temperature = levelData.baseTemperature;
+        State.pathDistance = 0;
+        State.pathTotalDistance = levelData.route.totalLength;
+        State.pathDistanceMeters = 0;
+        State.pathTotalMeters = levelData.route.totalMeters;
+        State.pathProgress = 0;
+        State.pathLateralOffset = 0;
+        State.pathSlopeDeg = levelData.route.samples[0] ? levelData.route.samples[0].slopeDeg : 0;
+        State.pathCurvature = 0;
+        State.pathRoughness = levelData.route.samples[0] ? levelData.route.samples[0].roughness : 0;
+        State.pathSegmentType = levelData.route.samples[0] ? levelData.route.samples[0].segmentType : 'straight';
+        State.checkpointsReached = 0;
+        State.totalCheckpoints = levelData.route.checkpoints.length;
+        State.reachedCheckpointIds = [];
         State.balance = 0;
         State.plumbBobAngle = 0;
         State.plumbBobAngularVelocity = 0;
@@ -537,12 +550,6 @@
         return levelData;
     }
 
-    /**
-     * Backwards-compatible render delegate to Tidepool.Renderer.
-     * @param {CanvasRenderingContext2D} ctx
-     * @param {Object} levelData
-     * @param {number} time
-     */
     function renderScene(ctx, levelData, time) {
         if (Tidepool.Renderer && typeof Tidepool.Renderer.renderCoastalScene === 'function') {
             Tidepool.Renderer.renderCoastalScene(ctx, levelData, time);

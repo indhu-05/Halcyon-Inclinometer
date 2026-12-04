@@ -102,6 +102,19 @@
                 x: CONFIG.PLAYER.START_X,
                 y: CONFIG.PLAYER.START_Y
             },
+            pathDistance: 0,
+            pathTotalDistance: 0,
+            pathDistanceMeters: 0,
+            pathTotalMeters: 0,
+            pathProgress: 0,
+            pathLateralOffset: 0,
+            pathSlopeDeg: 0,
+            pathCurvature: 0,
+            pathRoughness: 0,
+            pathSegmentType: 'straight',
+            checkpointsReached: 0,
+            totalCheckpoints: 0,
+            reachedCheckpointIds: [],
             balance: 0, // Rig tilt angle in degrees (-MAX_TILT_DEG to +MAX_TILT_DEG)
             plumbBobAngle: 0, // Hanging plumb-bob world angle in degrees (0 = straight down)
             plumbBobAngularVelocity: 0, // deg/s
@@ -166,6 +179,19 @@
         GameState.level = fresh.level;
         GameState.playerPosition.x = fresh.playerPosition.x;
         GameState.playerPosition.y = fresh.playerPosition.y;
+        GameState.pathDistance = 0;
+        GameState.pathTotalDistance = 0;
+        GameState.pathDistanceMeters = 0;
+        GameState.pathTotalMeters = 0;
+        GameState.pathProgress = 0;
+        GameState.pathLateralOffset = 0;
+        GameState.pathSlopeDeg = 0;
+        GameState.pathCurvature = 0;
+        GameState.pathRoughness = 0;
+        GameState.pathSegmentType = 'straight';
+        GameState.checkpointsReached = 0;
+        GameState.totalCheckpoints = 0;
+        GameState.reachedCheckpointIds = [];
         GameState.balance = fresh.balance;
         GameState.plumbBobAngle = fresh.plumbBobAngle;
         GameState.plumbBobAngularVelocity = fresh.plumbBobAngularVelocity;

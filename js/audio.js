@@ -123,6 +123,10 @@
         playTone(480, 340, 0.16, 'triangle', 0.11);
     }
 
+    function playCheckpoint() {
+        playTone(523.25, 783.99, 0.2, 'sine', 0.14);
+    }
+
     /**
      * Schedules a single calm coastal chord swell on the ambient music bus.
      */
@@ -200,6 +204,7 @@
         playClick,
         playLocked,
         playTransition,
-        playWarning
+        playWarning,
+        playCheckpoint
     };
 })(window);

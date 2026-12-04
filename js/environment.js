@@ -9,7 +9,7 @@
     'use strict';
 
     const Tidepool = (global.Tidepool = global.Tidepool || {});
-    const { CONFIG } = Tidepool;
+    const { CONFIG, State } = Tidepool;
 
     // Offscreen cache for static per-level environment geometry
     let cacheCanvas = null;
@@ -300,86 +300,238 @@
     }
 
     /**
-     * Draws a smooth winding coastal transport path with sandy stone stepping markers
-     * connecting spawn to the destination beacon.
+     * Draws a smooth switchback coastal path with visible stone/timber boundaries,
+     * uneven cobblestone terrain sections, directional chevrons, and launch pad.
      * @param {CanvasRenderingContext2D} ctx
-     * @param {Array<{ x: number, y: number }>} points
+     * @param {Object} route
      * @param {{ x: number, y: number }} spawn
      */
-    function drawWindingPath(ctx, points, spawn) {
-        if (!Array.isArray(points) || points.length < 2) return;
+    function drawSwitchbackRoute(ctx, route, spawn) {
+        const samples = route && route.samples;
+        if (!Array.isArray(samples) || samples.length < 2) return;
 
         const { PALETTE } = CONFIG;
 
-        const traceSmoothCurve = function () {
+        const traceSamples = function () {
             ctx.beginPath();
-            ctx.moveTo(points[0].x, points[0].y);
-            for (let i = 1; i < points.length - 1; i++) {
-                const midX = (points[i].x + points[i + 1].x) / 2;
-                const midY = (points[i].y + points[i + 1].y) / 2;
-                ctx.quadraticCurveTo(points[i].x, points[i].y, midX, midY);
+            ctx.moveTo(samples[0].x, samples[0].y);
+            for (let i = 1; i < samples.length; i++) {
+                ctx.lineTo(samples[i].x, samples[i].y);
             }
-            const last = points[points.length - 1];
-            ctx.lineTo(last.x, last.y);
+        };
+
+        const tracePolyline = function (pts) {
+            if (!pts || pts.length < 2) return;
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) {
+                ctx.lineTo(pts[i].x, pts[i].y);
+            }
         };
 
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        // Soft path depth shadow
+        // 1. Soft depth drop-shadow beneath elevated switchback deck
         ctx.save();
-        ctx.translate(0, 4);
-        ctx.globalAlpha = 0.14;
+        ctx.translate(0, 5);
+        ctx.globalAlpha = 0.24;
         ctx.strokeStyle = PALETTE.WATER_DEEP;
-        ctx.lineWidth = 42;
-        traceSmoothCurve();
+        ctx.lineWidth = 46;
+        traceSamples();
         ctx.stroke();
         ctx.restore();
 
-        // Outer warm sand border
-        ctx.globalAlpha = 0.2;
+        // 2. Visible dark natural-rock outer curb backing
+        ctx.globalAlpha = 0.62;
+        ctx.strokeStyle = PALETTE.ROCK_BASE;
+        ctx.lineWidth = 42;
+        traceSamples();
+        ctx.stroke();
+
+        // 3. Sandy-beige raised transport deck
+        ctx.globalAlpha = 0.56;
         ctx.strokeStyle = PALETTE.PATH_EDGE;
-        ctx.lineWidth = 38;
-        traceSmoothCurve();
+        ctx.lineWidth = 34;
+        traceSamples();
         ctx.stroke();
 
-        // Inner sandy-beige transport corridor
-        ctx.globalAlpha = 0.24;
+        ctx.globalAlpha = 0.64;
         ctx.strokeStyle = PALETTE.PATH_STONE;
-        ctx.lineWidth = 24;
-        traceSmoothCurve();
+        ctx.lineWidth = 28;
+        traceSamples();
         ctx.stroke();
 
-        // Subtle chart wayline dashes
-        ctx.globalAlpha = 0.34;
+        // 4. Crisp visible boundary rails along left and right edges of the route
+        ctx.globalAlpha = 0.72;
+        ctx.strokeStyle = PALETTE.SAND_LIGHT;
+        ctx.lineWidth = 2.0;
+        tracePolyline(route.leftBoundary);
+        ctx.stroke();
+        tracePolyline(route.rightBoundary);
+        ctx.stroke();
+
+        // Small boundary guard posts spaced cleanly along the edges
+        ctx.globalAlpha = 0.85;
+        for (let i = 4; i < samples.length - 4; i += 14) {
+            const s = samples[i];
+            const hw = route.corridorHalfWidth || 20;
+            for (let side = -1; side <= 1; side += 2) {
+                const px = s.x + s.normalX * hw * side;
+                const py = s.y + s.normalY * hw * side;
+                ctx.fillStyle = PALETTE.BRASS_DARK;
+                ctx.beginPath();
+                ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = PALETTE.SAND_LIGHT;
+                ctx.beginPath();
+                ctx.arc(px - 0.5, py - 0.5, 1.3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // 5. Uneven terrain cobblestone ribs & amber warning edge markers
+        const unevenSpans = route.unevenSpans || [];
+        for (let u = 0; u < unevenSpans.length; u++) {
+            const span = unevenSpans[u];
+            ctx.save();
+            ctx.globalAlpha = 0.72;
+            for (let idx = span.startIdx; idx <= span.endIdx; idx += 2) {
+                const s = samples[idx];
+                const angle = Math.atan2(s.tangentY, s.tangentX);
+                const jitter = ((idx % 4) - 1.5) * 3.5;
+                ctx.save();
+                ctx.translate(s.x + s.normalX * jitter, s.y + s.normalY * jitter);
+                ctx.rotate(angle);
+                ctx.fillStyle = idx % 4 === 0 ? PALETTE.ROCK_BASE : PALETTE.ROCK_HIGHLIGHT;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 4.5, 7.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+            ctx.restore();
+        }
+
+        // 6. Subtle centerline dashes & directional slope chevrons
+        ctx.globalAlpha = 0.42;
         ctx.strokeStyle = PALETTE.FOAM;
-        ctx.lineWidth = 1.8;
-        ctx.setLineDash([8, 14]);
-        traceSmoothCurve();
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([7, 13]);
+        traceSamples();
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Soft illustrated stepping-stone markers along waypoints
-        ctx.globalAlpha = 0.26;
-        ctx.fillStyle = PALETTE.SAND_LIGHT;
-        for (let i = 1; i < points.length - 1; i++) {
-            const p = points[i];
+        ctx.globalAlpha = 0.52;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.8;
+        for (let i = 10; i < samples.length - 10; i += 24) {
+            const s = samples[i];
+            const angle = Math.atan2(s.tangentY, s.tangentX);
+            ctx.save();
+            ctx.translate(s.x, s.y);
+            ctx.rotate(angle);
             ctx.beginPath();
-            ctx.ellipse(p.x, p.y, 11, 6, (i % 2 === 0 ? 1 : -1) * 0.2, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.moveTo(-4, -4);
+            ctx.lineTo(2, 0);
+            ctx.lineTo(-4, 4);
+            ctx.stroke();
+            ctx.restore();
         }
 
-        // Launch pad ring at spawn point
+        // 7. Subtle decorative coastal pebbles flanking switchback turns
+        ctx.globalAlpha = 0.72;
+        for (let i = 18; i < samples.length - 18; i += 32) {
+            const s = samples[i];
+            if (Math.abs(s.curvature) > 0.015) {
+                const dir = s.curvature > 0 ? -1 : 1;
+                const rx = s.x + s.normalX * 34 * dir;
+                const ry = s.y + s.normalY * 34 * dir;
+                if (ry > CONFIG.ENVIRONMENT.WATER_SURFACE_Y + 24 && ry < CONFIG.ENVIRONMENT.SEABED_Y - 18) {
+                    ctx.fillStyle = PALETTE.ROCK_BASE;
+                    ctx.beginPath();
+                    ctx.ellipse(rx, ry, 7, 4.5, 0.2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = PALETTE.SAND_LIGHT;
+                    ctx.beginPath();
+                    ctx.ellipse(rx + 6, ry + 3, 4, 2.5, -0.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        // 8. Launch pad marker at route start
         if (spawn) {
-            ctx.globalAlpha = 0.35;
+            ctx.globalAlpha = 0.65;
             ctx.strokeStyle = PALETTE.SAND_LIGHT;
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 2.2;
             ctx.beginPath();
-            ctx.arc(spawn.x, spawn.y, 30, 0, Math.PI * 2);
+            ctx.arc(spawn.x, spawn.y, 24, 0, Math.PI * 2);
             ctx.stroke();
         }
 
+        ctx.restore();
+    }
+
+    /**
+     * Draws coastal brass survey checkpoints along the switchback route.
+     * Highlights checkpoints dynamically once reached.
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {Object} route
+     * @param {number} time
+     */
+    function drawCheckpoints(ctx, route, time) {
+        const checkpoints = route && route.checkpoints;
+        if (!Array.isArray(checkpoints) || checkpoints.length === 0) return;
+
+        const { PALETTE } = CONFIG;
+        const reachedIds = (State && Array.isArray(State.reachedCheckpointIds)) ? State.reachedCheckpointIds : [];
+
+        ctx.save();
+        for (let i = 0; i < checkpoints.length; i++) {
+            const cp = checkpoints[i];
+            const isReached = reachedIds.indexOf(cp.id) !== -1;
+
+            // Subtle threshold marker across the path centerline
+            ctx.strokeStyle = isReached ? 'rgba(76, 217, 138, 0.72)' : 'rgba(212, 163, 74, 0.55)';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(cp.x - cp.normalX * 16, cp.y - cp.normalY * 16);
+            ctx.lineTo(cp.x + cp.normalX * 16, cp.y + cp.normalY * 16);
+            ctx.stroke();
+
+            // Coastal flag post positioned beside path boundary
+            const postX = cp.x + cp.normalX * 26;
+            const postY = cp.y + cp.normalY * 26;
+
+            ctx.fillStyle = 'rgba(8, 28, 38, 0.25)';
+            ctx.beginPath();
+            ctx.ellipse(postX, postY + 2, 7, 3, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = PALETTE.BRASS_DARK;
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.moveTo(postX, postY + 2);
+            ctx.lineTo(postX, postY - 22);
+            ctx.stroke();
+
+            // Fluttering coastal pennant
+            const flutter = Math.sin(time * 3.4 + cp.id) * 2.2;
+            ctx.fillStyle = isReached ? '#4cd98a' : PALETTE.CORAL_ACCENT;
+            ctx.beginPath();
+            ctx.moveTo(postX, postY - 22);
+            ctx.lineTo(postX + 14, postY - 17 + flutter);
+            ctx.lineTo(postX, postY - 12);
+            ctx.closePath();
+            ctx.fill();
+
+            // Brass finial orb
+            ctx.fillStyle = isReached ? '#a9f5b4' : PALETTE.BRASS;
+            ctx.beginPath();
+            ctx.arc(postX, postY - 23, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
         ctx.restore();
     }
 
@@ -573,22 +725,21 @@
         // 3. Coastal Cliffs & Sheltered Cove Boundaries
         drawCoastalCliffs(cacheCtx, theme, W, WATER_SURFACE_Y, SEABED_Y);
 
-        // 4. Winding Transport Path
-        drawWindingPath(cacheCtx, levelData.windingPath, levelData.spawn);
+        // 4. Switchback Transport Route with visible boundaries & uneven sections
+        drawSwitchbackRoute(cacheCtx, levelData.route, levelData.spawn);
 
         // 5. Sandy Seabed & Rocky Tidepool Basins
         drawSeabedAndStaticTidepools(cacheCtx, levelData, W, H, SEABED_Y);
 
-        // 6. Decorative Rocks & Coastal Shells
+        // 6. Basalt Platform Shelves & Decorative Rocks & Coastal Shells
+        drawPlatforms(cacheCtx, levelData.platforms);
+
         for (let i = 0; i < theme.rocks.length; i++) {
             drawRockCluster(cacheCtx, theme.rocks[i], theme);
         }
         for (let i = 0; i < theme.shells.length; i++) {
             drawShell(cacheCtx, theme.shells[i]);
         }
-
-        // 7. Basalt Platform Shelves
-        drawPlatforms(cacheCtx, levelData.platforms);
 
         cachedLevelId = levelData.id;
         cachedDpr = targetDpr;
@@ -720,10 +871,11 @@
         }
         ctx.restore();
 
-        // 4. Swaying sea plants
+        // 4. Swaying sea plants & Checkpoints
         for (let i = 0; i < theme.plants.length; i++) {
             drawSeaPlant(ctx, theme.plants[i], theme.kelpTint, time);
         }
+        drawCheckpoints(ctx, levelData.route, time);
 
         // 5. Calm eddy guide rings (clear visual preview for Phase 05 mechanics)
         ctx.save();
