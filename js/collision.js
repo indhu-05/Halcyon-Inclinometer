@@ -42,8 +42,9 @@
      * @param {{ x: number, y: number, vx: number, vy: number, radius: number }} entity
      */
     function clampEntityToTidepool(entity) {
-        const minX = entity.radius + 8;
-        const maxX = CONFIG.CANVAS.LOGICAL_WIDTH - entity.radius - 8;
+        const cliffMargin = 42;
+        const minX = entity.radius + cliffMargin;
+        const maxX = CONFIG.CANVAS.LOGICAL_WIDTH - entity.radius - cliffMargin;
         const minY = CONFIG.ENVIRONMENT.WATER_SURFACE_Y + entity.radius;
         const maxY = CONFIG.ENVIRONMENT.SEABED_Y - entity.radius;
 

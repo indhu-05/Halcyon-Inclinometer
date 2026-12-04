@@ -1,7 +1,7 @@
 /**
  * input.js
- * Keyboard and pointer input controller for Tidepool Eddy Inclinometer.
- * Translates raw browser events into normalized directional axes and status actions.
+ * Keyboard, pointer, and touch-safe input controller for Tidepool Eddy Inclinometer.
+ * Prevents unwanted browser scrolling, zoom gestures, and touch interference during gameplay.
  */
 (function (global) {
     'use strict';
@@ -18,7 +18,11 @@
         'ArrowLeft',
         'ArrowRight',
         'Space',
-        ' '
+        ' ',
+        'PageUp',
+        'PageDown',
+        'Home',
+        'End'
     ]);
 
     /**
@@ -75,7 +79,7 @@
 
     function onCanvasPointerDown(event) {
         if (event.currentTarget && typeof event.currentTarget.focus === 'function') {
-            event.currentTarget.focus();
+            event.currentTarget.focus({ preventScroll: true });
         }
 
         if (State.gameStatus === CONFIG.STATUS.READY || State.gameStatus === CONFIG.STATUS.PAUSED) {
@@ -83,8 +87,12 @@
         }
     }
 
+    function preventBrowserGesture(event) {
+        event.preventDefault();
+    }
+
     /**
-     * Binds keyboard and canvas pointer listeners once.
+     * Binds keyboard, pointer, and scroll/touch guard listeners once.
      * @param {HTMLCanvasElement} canvas
      */
     function init(canvas) {
@@ -94,9 +102,15 @@
         global.addEventListener('keydown', onKeyDown, { passive: false });
         global.addEventListener('keyup', onKeyUp);
         global.addEventListener('blur', onBlur);
+        global.addEventListener('wheel', preventBrowserGesture, { passive: false });
 
         if (canvas) {
             canvas.addEventListener('pointerdown', onCanvasPointerDown);
+            canvas.addEventListener('touchstart', preventBrowserGesture, { passive: false });
+            canvas.addEventListener('touchmove', preventBrowserGesture, { passive: false });
+            canvas.addEventListener('touchend', preventBrowserGesture, { passive: false });
+            canvas.addEventListener('touchcancel', preventBrowserGesture, { passive: false });
+            canvas.addEventListener('contextmenu', preventBrowserGesture);
         }
     }
 

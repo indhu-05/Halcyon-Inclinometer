@@ -1,7 +1,7 @@
 /**
  * config.js
- * Global configuration constants, visual palette, physics defaults,
- * and Phase 01/02 structural tuning for Tidepool Eddy Inclinometer.
+ * Global configuration constants, coastal color palette, responsive viewport settings,
+ * physics defaults, and state transition tuning for Tidepool Eddy Inclinometer.
  */
 (function (global) {
     'use strict';
@@ -10,14 +10,14 @@
 
     const CONFIG = Object.freeze({
         GAME_TITLE: 'Tidepool Eddy Inclinometer',
-        VERSION: '0.1.0-phase1',
+        VERSION: '0.2.0-phase2',
 
-        // Logical coordinate space (scaled responsively to viewport)
+        // Consistent logical 2D coordinate space (mapped responsively to any viewport)
         CANVAS: Object.freeze({
             LOGICAL_WIDTH: 1280,
             LOGICAL_HEIGHT: 720,
             MIN_SCALE: 0.1,
-            MAX_DPR: 2
+            MAX_DPR: 3
         }),
 
         // Progression architecture
@@ -33,7 +33,15 @@
             VICTORY: 'victory'
         }),
 
-        // Baseline physics constants (hooks for Phase 02 gameplay)
+        // Smooth visual transition speeds
+        TRANSITIONS: Object.freeze({
+            OVERLAY_FADE_SPEED: 5.5,
+            CURTAIN_DECAY_SPEED: 2.8,
+            INITIAL_CURTAIN_ALPHA: 0.45,
+            STATE_CHANGE_CURTAIN_ALPHA: 0.18
+        }),
+
+        // Baseline physics constants (hooks for Phase 03 gameplay)
         PHYSICS: Object.freeze({
             GRAVITY: 220,            // Downward pull in logical px/s^2
             BUOYANCY: 205,           // Upward water support in logical px/s^2
@@ -58,30 +66,38 @@
             MIN_TEMPERATURE: 4.0,
             MAX_TEMPERATURE: 38.0,
             DEFAULT_TIDE_TIMER: 90,    // Seconds
-            WATER_SURFACE_Y: 96,
-            SEABED_Y: 660
+            WATER_SURFACE_Y: 112,
+            SEABED_Y: 642
         }),
 
-        // Coastal visual theme palette
+        // Neat coastal visual palette (soft blue, sea green, sandy beige, natural rock)
         PALETTE: Object.freeze({
-            SKY_TOP: '#d9eef5',
-            SKY_HORIZON: '#f3e5cc',
-            WATER_SURFACE: '#4fb3bf',
-            WATER_MID: '#16697a',
-            WATER_DEEP: '#0b2d42',
-            FOAM: '#f4fbfd',
-            SAND_LIGHT: '#e2cba4',
-            SAND_DARK: '#b89b6e',
-            ROCK_BASE: '#354f52',
-            ROCK_HIGHLIGHT: '#52796f',
+            SKY_TOP: '#cce5ef',
+            SKY_HORIZON: '#f2e6d0',
+            OCEAN_DISTANT: '#6aaec0',
+            WATER_SURFACE: '#6cc0c8',
+            WATER_MID: '#2f7f83',
+            WATER_DEEP: '#144454',
+            TIDEPOOL_WATER: '#47a39e',
+            FOAM: '#f4fbfc',
+            SAND_LIGHT: '#ede0c7',
+            SAND_MID: '#dbc8a4',
+            SAND_DARK: '#bea67e',
+            PATH_STONE: '#e8dcc3',
+            PATH_EDGE: '#b7a07d',
+            CLIFF_FAR: '#6c8187',
+            CLIFF_BASE: '#4a5a5c',
+            CLIFF_HIGHLIGHT: '#72827e',
+            ROCK_BASE: '#3f5153',
+            ROCK_HIGHLIGHT: '#627875',
             BRASS: '#d4a34a',
             BRASS_DARK: '#8c6222',
-            CORAL_ACCENT: '#e07a5f',
-            KELP: '#2a9d8f',
-            TEXT_LIGHT: '#f4f8fa',
-            TEXT_MUTED: '#b6d5df',
-            HUD_BG: 'rgba(9, 32, 48, 0.72)',
-            HUD_BORDER: 'rgba(134, 211, 224, 0.35)'
+            CORAL_ACCENT: '#d97b62',
+            KELP: '#358f80',
+            TEXT_LIGHT: '#f5f9fa',
+            TEXT_MUTED: '#bedbe3',
+            HUD_BG: 'rgba(15, 45, 59, 0.78)',
+            HUD_BORDER: 'rgba(154, 209, 222, 0.42)'
         })
     });
 

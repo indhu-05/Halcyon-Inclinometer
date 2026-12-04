@@ -1,51 +1,55 @@
 /**
  * gameLoop.js
- * Fixed-cap requestAnimationFrame loop coordinating update and render cycles.
+ * Smooth requestAnimationFrame loop cleanly separating update and render passes.
  */
 (function (global) {
     'use strict';
 
     const Tidepool = (global.Tidepool = global.Tidepool || {});
-    const { CONFIG, State, Levels, Player, Input, HUD } = Tidepool;
+    const { CONFIG, State, StateActions, Levels, Player, Input, Renderer } = Tidepool;
 
     let canvasRef = null;
     let ctxRef = null;
     let rafId = null;
     let lastTimestamp = 0;
     let running = false;
-    let viewportMetrics = { scale: 1, dpr: 1 };
+
+    const viewportMetrics = {
+        cssWidth: CONFIG.CANVAS.LOGICAL_WIDTH,
+        cssHeight: CONFIG.CANVAS.LOGICAL_HEIGHT,
+        scale: 1,
+        offsetX: 0,
+        offsetY: 0,
+        dpr: 1
+    };
 
     /**
-     * Updates active simulation state for the current frame.
+     * Updates active simulation state, transitions, and player physics for the frame.
+     * Kept strictly separate from Canvas drawing operations.
      * @param {number} dt - Clamped delta time in seconds
      */
     function update(dt) {
         State.deltaTime = dt;
         State.elapsedTime += dt;
 
+        StateActions.updateTransitions(dt);
+
         const levelData = Levels.getCurrentLevelData();
         const inputAxis = Input.getMovementVector();
 
-        // Phase 02 hook: tideTimer countdown, eddy forces, thermal zones, and win/loss rules.
+        // Phase 03 hook: tideTimer countdown, eddy forces, thermal zones, and win/loss rules.
         Player.update(dt, inputAxis, levelData);
     }
 
     /**
-     * Renders the coastal scene, player craft, and HUD in logical coordinates.
+     * Delegates rendering of coastal backdrop, entities, HUD, and transitions
+     * to the dedicated Renderer module.
      */
     function render() {
         if (!ctxRef || !canvasRef) return;
 
-        const { LOGICAL_WIDTH, LOGICAL_HEIGHT } = CONFIG.CANVAS;
-        const totalScale = viewportMetrics.scale * viewportMetrics.dpr;
-
-        ctxRef.setTransform(totalScale, 0, 0, totalScale, 0, 0);
-        ctxRef.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-
         const levelData = Levels.getCurrentLevelData();
-        Levels.renderScene(ctxRef, levelData, State.elapsedTime);
-        Player.render(ctxRef);
-        HUD.render(ctxRef, levelData);
+        Renderer.renderFrame(ctxRef, levelData, viewportMetrics);
     }
 
     /**
@@ -72,13 +76,32 @@
     }
 
     /**
-     * Updates the cached viewport scaling metrics used before each render pass.
-     * @param {number} scale
-     * @param {number} dpr
+     * Updates cached viewport layout and DPR scaling metrics.
+     * Accepts either a metrics object or legacy (scale, dpr) arguments.
+     * @param {Object|number} metricsOrScale
+     * @param {number} [dpr]
      */
-    function setViewportMetrics(scale, dpr) {
-        viewportMetrics.scale = scale;
-        viewportMetrics.dpr = dpr;
+    function setViewportMetrics(metricsOrScale, dpr) {
+        if (metricsOrScale && typeof metricsOrScale === 'object') {
+            viewportMetrics.cssWidth = metricsOrScale.cssWidth;
+            viewportMetrics.cssHeight = metricsOrScale.cssHeight;
+            viewportMetrics.scale = metricsOrScale.scale;
+            viewportMetrics.offsetX = metricsOrScale.offsetX;
+            viewportMetrics.offsetY = metricsOrScale.offsetY;
+            viewportMetrics.dpr = metricsOrScale.dpr;
+            return;
+        }
+
+        viewportMetrics.scale = metricsOrScale;
+        viewportMetrics.dpr = typeof dpr === 'number' ? dpr : 1;
+    }
+
+    /**
+     * Returns a shallow copy of current viewport metrics.
+     * @returns {Object}
+     */
+    function getViewportMetrics() {
+        return Object.assign({}, viewportMetrics);
     }
 
     /**
@@ -115,6 +138,7 @@
         start,
         stop,
         isRunning,
-        setViewportMetrics
+        setViewportMetrics,
+        getViewportMetrics
     };
 })(window);
