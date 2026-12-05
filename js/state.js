@@ -24,7 +24,8 @@
             },
             progression: {
                 unlockedLevel: 1,
-                completedLevels: []
+                completedLevels: [],
+                bestScores: {}
             }
         };
 
@@ -62,6 +63,16 @@
                             .filter(function (id) {
                                 return Number.isInteger(id) && id >= 1 && id <= CONFIG.TOTAL_LEVELS;
                             });
+                    }
+                    if (parsed.progression.bestScores && typeof parsed.progression.bestScores === 'object') {
+                        const cleanScores = {};
+                        for (let lvl = 1; lvl <= CONFIG.TOTAL_LEVELS; lvl++) {
+                            const val = parsed.progression.bestScores[String(lvl)];
+                            if (typeof val === 'number' && isFinite(val) && val >= 0) {
+                                cleanScores[String(lvl)] = Math.round(val);
+                            }
+                        }
+                        defaults.progression.bestScores = cleanScores;
                     }
                 }
             }
@@ -204,7 +215,8 @@
             },
             progression: {
                 unlockedLevel: persisted.progression.unlockedLevel,
-                completedLevels: persisted.progression.completedLevels.slice()
+                completedLevels: persisted.progression.completedLevels.slice(),
+                bestScores: Object.assign({}, persisted.progression.bestScores)
             },
 
             // Smooth visual transition state (updated each frame by GameLoop)
@@ -387,14 +399,21 @@
     }
 
     /**
-     * Marks a level completed and unlocks the following level (Phase 04 hook).
+     * Marks a level completed, records its best score, and unlocks the next level.
      * @param {number} levelNumber
+     * @param {number} [levelScore=0]
      */
-    function completeLevel(levelNumber) {
+    function completeLevel(levelNumber, levelScore) {
         if (levelNumber < 1 || levelNumber > CONFIG.TOTAL_LEVELS) return;
 
         if (!isLevelCompleted(levelNumber)) {
             GameState.progression.completedLevels.push(levelNumber);
+        }
+
+        if (typeof levelScore === 'number' && isFinite(levelScore)) {
+            const key = String(levelNumber);
+            const prevBest = GameState.progression.bestScores[key] || 0;
+            GameState.progression.bestScores[key] = Math.max(prevBest, Math.round(levelScore));
         }
 
         if (levelNumber >= GameState.progression.unlockedLevel && levelNumber < CONFIG.TOTAL_LEVELS) {

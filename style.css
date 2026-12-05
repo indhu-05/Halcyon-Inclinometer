@@ -640,9 +640,74 @@ body {
     background: linear-gradient(
         145deg,
         rgba(47, 133, 131, 0.28) 0%,
-        rgba(24, 75, 95, 0.42) 100%
+        rgba(24, 75, 95, 0.44) 100%
     );
     border-color: rgba(154, 209, 222, 0.48);
+}
+
+.level-card.is-completed {
+    background: linear-gradient(
+        145deg,
+        rgba(42, 126, 112, 0.34) 0%,
+        rgba(19, 68, 79, 0.5) 100%
+    );
+    border-color: rgba(141, 233, 155, 0.55);
+}
+
+.level-art-strip {
+    position: relative;
+    height: 44px;
+    border-radius: 9px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    margin-bottom: 2px;
+}
+
+.level-art-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.level-card.is-locked .level-art-strip {
+    filter: saturate(0.35) brightness(0.68);
+}
+
+.level-diff-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.level-diff-pips {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.diff-pip {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.diff-pip.is-filled {
+    background: var(--coastal-sand);
+    box-shadow: 0 0 4px rgba(234, 217, 188, 0.45);
+}
+
+.level-card.is-locked .diff-pip.is-filled {
+    background: rgba(198, 223, 230, 0.45);
+    box-shadow: none;
+}
+
+.level-best-score {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #a9f5b4;
 }
 
 @media (hover: hover) {
@@ -944,4 +1009,132 @@ body {
     .credits-row dd {
         text-align: left;
     }
+}
+
+/* ==========================================================================
+   Level Completion, Victory & Tide Failure Modal Overlay (Phase 15)
+   ========================================================================== */
+
+.endgame-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(14px, 3vw, 28px);
+    background: rgba(8, 28, 39, 0.56);
+    backdrop-filter: blur(8px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: scale(1.02);
+    transition: opacity 0.34s ease, transform 0.34s ease, visibility 0.34s ease;
+}
+
+.endgame-overlay.is-active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: scale(1);
+}
+
+.endgame-shell {
+    position: relative;
+    width: min(520px, 100%);
+    overflow: hidden;
+    text-align: center;
+    background: linear-gradient(
+        165deg,
+        rgba(19, 59, 77, 0.95) 0%,
+        rgba(14, 43, 57, 0.96) 55%,
+        rgba(22, 69, 78, 0.94) 100%
+    );
+    border: 1.5px solid rgba(212, 163, 74, 0.6);
+    border-radius: 22px;
+    box-shadow:
+        0 24px 60px rgba(4, 18, 28, 0.65),
+        inset 0 1px 0 rgba(246, 250, 251, 0.16);
+    padding: clamp(20px, 3.2vw, 30px);
+}
+
+.endgame-overlay.is-failure .endgame-shell {
+    border-color: rgba(125, 211, 252, 0.65);
+}
+
+.endgame-title {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(1.4rem, 3vw, 1.95rem);
+    color: var(--coastal-white);
+    margin-bottom: 6px;
+}
+
+.endgame-subtitle {
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: var(--coastal-muted);
+    margin-bottom: 14px;
+}
+
+.endgame-unlock-pill {
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #a9f5b4;
+    background: rgba(76, 217, 138, 0.16);
+    border: 1px solid rgba(141, 233, 155, 0.45);
+    border-radius: 999px;
+    padding: 5px 14px;
+    margin-bottom: 16px;
+}
+
+.endgame-unlock-pill[hidden] {
+    display: none;
+}
+
+.endgame-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.endgame-stat-box {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(154, 209, 222, 0.24);
+    border-radius: 12px;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.endgame-stat-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--coastal-muted);
+}
+
+.endgame-stat-value {
+    font-size: 1.12rem;
+    font-weight: 700;
+    color: var(--coastal-sand);
+}
+
+.endgame-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.endgame-secondary-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+#btn-end-continue[hidden] {
+    display: none;
 }

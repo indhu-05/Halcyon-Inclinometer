@@ -51,16 +51,19 @@
      * @param {number} dt
      * @param {number} baseTemp
      */
-    function updateThermalMetrics(dt, baseTemp) {
+    function updateThermalMetrics(dt, baseTemp, levelData) {
         const T = CONFIG.TEMPERATURE;
+        const tc = (levelData && levelData.thermalConfig) ? levelData.thermalConfig : {};
+        const warmDelta = typeof tc.warmTargetDelta === 'number' ? tc.warmTargetDelta : T.WARM_TARGET_DELTA;
+        const coolDelta = typeof tc.coolTargetDelta === 'number' ? tc.coolTargetDelta : T.COOL_TARGET_DELTA;
         const deltaFromBase = State.temperature - baseTemp;
 
         let targetFactor = 0;
         if (deltaFromBase > T.WARM_TRIGGER_OFFSET) {
-            const warmSpan = Math.max(2, T.WARM_TARGET_DELTA - T.WARM_TRIGGER_OFFSET);
+            const warmSpan = Math.max(2, warmDelta - T.WARM_TRIGGER_OFFSET);
             targetFactor = clamp((deltaFromBase - T.WARM_TRIGGER_OFFSET) / warmSpan, 0, 1);
         } else if (deltaFromBase < -T.COOL_TRIGGER_OFFSET) {
-            const coolSpan = Math.max(2, Math.abs(T.COOL_TARGET_DELTA) - T.COOL_TRIGGER_OFFSET);
+            const coolSpan = Math.max(2, Math.abs(coolDelta) - T.COOL_TRIGGER_OFFSET);
             targetFactor = -clamp((Math.abs(deltaFromBase) - T.COOL_TRIGGER_OFFSET) / coolSpan, 0, 1);
         }
 
@@ -116,9 +119,11 @@
             ? levelData.baseTemperature
             : E.DEFAULT_TEMPERATURE;
 
+        const tc = (levelData && levelData.thermalConfig) ? levelData.thermalConfig : {};
+
         if (State.gameStatus === CONFIG.STATUS.READY || State.gameStatus === CONFIG.STATUS.MENU) {
             State.thermalPhase = 'normal';
-            State.thermalNextExtreme = 'warm';
+            State.thermalNextExtreme = tc.initialNextExtreme === 'cool' ? 'cool' : 'warm';
             State.thermalPhaseTimer = 0;
             const gentleIdle = baseTemp + Math.sin(State.elapsedTime * 0.6) * 0.35;
             State.temperature = clamp(
@@ -126,7 +131,7 @@
                 E.MIN_TEMPERATURE,
                 E.MAX_TEMPERATURE
             );
-            updateThermalMetrics(dt, baseTemp);
+            updateThermalMetrics(dt, baseTemp, levelData);
             return;
         }
 
@@ -134,14 +139,23 @@
             return;
         }
 
-        // Advance continuous thermal cycle
+        // Advance continuous thermal cycle (respecting per-level thermalConfig)
         State.thermalPhaseTimer += dt;
         const difficultyBoost = levelData && typeof levelData.difficulty === 'number'
             ? (levelData.difficulty - 1) * 0.3
             : 0;
-        const normalDur = Math.max(6.5, T.NORMAL_PHASE_DURATION - difficultyBoost);
-        const warmDur = T.WARM_PHASE_DURATION + difficultyBoost * 0.4;
-        const coolDur = T.COOL_PHASE_DURATION + difficultyBoost * 0.4;
+        const normalDur = typeof tc.normalDuration === 'number'
+            ? tc.normalDuration
+            : Math.max(6.5, T.NORMAL_PHASE_DURATION - difficultyBoost);
+        const warmDur = typeof tc.warmDuration === 'number'
+            ? tc.warmDuration
+            : T.WARM_PHASE_DURATION + difficultyBoost * 0.4;
+        const coolDur = typeof tc.coolDuration === 'number'
+            ? tc.coolDuration
+            : T.COOL_PHASE_DURATION + difficultyBoost * 0.4;
+        const warmTargetDelta = typeof tc.warmTargetDelta === 'number' ? tc.warmTargetDelta : T.WARM_TARGET_DELTA;
+        const coolTargetDelta = typeof tc.coolTargetDelta === 'number' ? tc.coolTargetDelta : T.COOL_TARGET_DELTA;
+        const changeRate = typeof tc.changeRate === 'number' ? tc.changeRate : T.CHANGE_RATE_PER_SEC;
 
         if (State.thermalPhase === 'normal' && State.thermalPhaseTimer >= normalDur) {
             State.thermalPhase = State.thermalNextExtreme === 'cool' ? 'cool' : 'warm';
@@ -162,16 +176,16 @@
 
         let targetTemp = baseTemp + ambientRipple + zoneOffset;
         if (State.thermalPhase === 'warm') {
-            targetTemp += T.WARM_TARGET_DELTA;
+            targetTemp += warmTargetDelta;
         } else if (State.thermalPhase === 'cool') {
-            targetTemp += T.COOL_TARGET_DELTA;
+            targetTemp += coolTargetDelta;
         }
 
         targetTemp = clamp(targetTemp, E.MIN_TEMPERATURE, E.MAX_TEMPERATURE);
 
         // Rate-limited smooth temperature drift prevents sudden jarring changes
         const diff = targetTemp - State.temperature;
-        const maxStep = T.CHANGE_RATE_PER_SEC * dt;
+        const maxStep = changeRate * dt;
         if (Math.abs(diff) <= maxStep) {
             State.temperature = targetTemp;
         } else {
@@ -179,7 +193,7 @@
         }
 
         State.temperature = clamp(State.temperature, E.MIN_TEMPERATURE, E.MAX_TEMPERATURE);
-        updateThermalMetrics(dt, baseTemp);
+        updateThermalMetrics(dt, baseTemp, levelData);
     }
 
     /**
@@ -193,7 +207,7 @@
             ? levelData.baseTemperature
             : E.DEFAULT_TEMPERATURE;
         State.temperature = clamp(tempCelsius, E.MIN_TEMPERATURE, E.MAX_TEMPERATURE);
-        updateThermalMetrics(0.5, baseTemp);
+        updateThermalMetrics(0.5, baseTemp, levelData);
     }
 
     /**

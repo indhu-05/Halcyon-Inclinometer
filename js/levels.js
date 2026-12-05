@@ -17,13 +17,15 @@
     const LEVEL_DEFINITIONS = [
         {
             id: 1,
-            name: 'Sunlit Shallows',
+            name: 'Sheltered Cove',
             subtitle: 'Gentle coastal S-curve with mild slopes and first uneven ridge',
+            objective: 'Deliver the Tide Vial Pack across the sheltered S-curve before the creek floods.',
             difficulty: 1,
+            difficultyLabel: 'Calm',
             tideDuration: 95,
             baseTemperature: 19.0,
             currentStrength: 18,
-            eddyCount: 1,
+            eddyCount: 2,
             balanceTolerance: 38,
             cargoType: 'tide_vial',
             waterTint: { top: '#6bc7cf', mid: '#328b8f', deep: '#174e5e' },
@@ -93,13 +95,24 @@
                     { frac: 0.72, halfSpan: 32, blockedLane: 'full', safeLane: null, triggerProgress: 0.88, warningLead: 0.16, label: 'Tidal Creek' }
                 ]
             },
+            thermalConfig: {
+                normalDuration: 12.0,
+                warmDuration: 10.0,
+                coolDuration: 10.0,
+                warmTargetDelta: 6.5,
+                coolTargetDelta: -4.5,
+                changeRate: 1.2,
+                initialNextExtreme: 'warm'
+            },
             thermalZones: []
         },
         {
             id: 2,
-            name: 'Barnacle Shelf',
+            name: 'Rocky Tidepools',
             subtitle: 'Single-hairpin coastal switchback up to the upper shelf',
+            objective: 'Haul the Shell Specimen Box up the rocky shelf switchback before high tide seals the ford.',
             difficulty: 2,
+            difficultyLabel: 'Gentle',
             tideDuration: 90,
             baseTemperature: 17.5,
             currentStrength: 32,
@@ -177,13 +190,24 @@
                     { frac: 0.56, halfSpan: 32, blockedLane: 'full', safeLane: null, triggerProgress: 0.84, warningLead: 0.16, label: 'Shelf Ford' }
                 ]
             },
+            thermalConfig: {
+                normalDuration: 11.0,
+                warmDuration: 11.0,
+                coolDuration: 12.0,
+                warmTargetDelta: 8.0,
+                coolTargetDelta: -6.5,
+                changeRate: 1.35,
+                initialNextExtreme: 'cool'
+            },
             thermalZones: []
         },
         {
             id: 3,
-            name: 'Kelp Eddy',
-            subtitle: 'Double-hairpin Z-switchback weaving past coastal kelp fronds',
+            name: 'Thermal Trails',
+            subtitle: 'Double-hairpin Z-switchback through steaming kelp trails',
+            objective: 'Guide the Kelp Press Tank through warm thermal vents and swirling trails to the beacon.',
             difficulty: 3,
+            difficultyLabel: 'Moderate',
             tideDuration: 85,
             baseTemperature: 16.0,
             currentStrength: 48,
@@ -264,13 +288,26 @@
                     { frac: 0.82, halfSpan: 30, blockedLane: 'full', safeLane: null, triggerProgress: 0.86, warningLead: 0.16, label: 'Lower Causeway' }
                 ]
             },
-            thermalZones: []
+            thermalConfig: {
+                normalDuration: 9.5,
+                warmDuration: 13.5,
+                coolDuration: 10.5,
+                warmTargetDelta: 11.5,
+                coolTargetDelta: -7.5,
+                changeRate: 1.5,
+                initialNextExtreme: 'warm'
+            },
+            thermalZones: [
+                { x: 480, y: 495, width: 110, height: 48, deltaTemp: 5.5 }
+            ]
         },
         {
             id: 4,
-            name: 'Thermal Fissure',
+            name: 'Twisting Switchbacks',
             subtitle: 'Steep double-switchback across warm seabed terraces',
+            objective: 'Balance the Thermal Vent Core around sharp switchbacks and overhead steam arches.',
             difficulty: 4,
+            difficultyLabel: 'Challenging',
             tideDuration: 80,
             baseTemperature: 23.5,
             currentStrength: 62,
@@ -351,15 +388,26 @@
                     { frac: 0.81, halfSpan: 30, blockedLane: 'full', safeLane: null, triggerProgress: 0.85, warningLead: 0.16, label: 'Tidal Sluice' }
                 ]
             },
+            thermalConfig: {
+                normalDuration: 8.5,
+                warmDuration: 14.0,
+                coolDuration: 12.5,
+                warmTargetDelta: 12.5,
+                coolTargetDelta: -8.5,
+                changeRate: 1.65,
+                initialNextExtreme: 'warm'
+            },
             thermalZones: [
                 { x: 580, y: 610, width: 120, height: 50, deltaTemp: 6.5 }
             ]
         },
         {
             id: 5,
-            name: 'Riptide Gorge',
-            subtitle: 'Descending and climbing canyon switchbacks through basalt ridges',
+            name: 'Eddy Crossing',
+            subtitle: 'Descending and climbing canyon switchbacks through vortex currents',
+            objective: 'Steer the Basalt Core Drum safely past swirling gorge eddies before the cove floods.',
             difficulty: 5,
+            difficultyLabel: 'Steep',
             tideDuration: 75,
             baseTemperature: 14.5,
             currentStrength: 78,
@@ -440,15 +488,26 @@
                     { frac: 0.83, halfSpan: 30, blockedLane: 'full', safeLane: null, triggerProgress: 0.84, warningLead: 0.16, label: 'Cove Threshold' }
                 ]
             },
+            thermalConfig: {
+                normalDuration: 8.5,
+                warmDuration: 12.0,
+                coolDuration: 14.0,
+                warmTargetDelta: 10.5,
+                coolTargetDelta: -10.5,
+                changeRate: 1.75,
+                initialNextExtreme: 'cool'
+            },
             thermalZones: [
                 { x: 450, y: 615, width: 110, height: 45, deltaTemp: -4.0 }
             ]
         },
         {
             id: 6,
-            name: 'Twilight Trench',
-            subtitle: 'Three-tier coastal zig-zag with steep climbs and rough causeways',
+            name: 'Rising Moon Tide',
+            subtitle: 'Three-tier coastal zig-zag with steep climbs and fast moon-tide surges',
+            objective: 'Outpace the surging twilight tide across three switchbacks with the Deep Sonar Buoy.',
             difficulty: 6,
+            difficultyLabel: 'Severe',
             tideDuration: 70,
             baseTemperature: 11.0,
             currentStrength: 94,
@@ -532,15 +591,26 @@
                     { frac: 0.68, halfSpan: 30, blockedLane: 'full', safeLane: null, triggerProgress: 0.80, warningLead: 0.16, label: 'Twilight Ford' }
                 ]
             },
+            thermalConfig: {
+                normalDuration: 7.5,
+                warmDuration: 13.0,
+                coolDuration: 14.5,
+                warmTargetDelta: 11.5,
+                coolTargetDelta: -11.5,
+                changeRate: 1.85,
+                initialNextExtreme: 'cool'
+            },
             thermalZones: [
                 { x: 620, y: 615, width: 130, height: 45, deltaTemp: -5.5 }
             ]
         },
         {
             id: 7,
-            name: 'Abyssal Maelstrom',
-            subtitle: 'Four-tier master switchback across rough reef causeways',
+            name: 'The Final Coastal Passage',
+            subtitle: 'Four-tier master switchback across rough reef causeways and king tides',
+            objective: 'Command the Abyssal Bell Rig through maelstrom eddies and king tides to complete the survey.',
             difficulty: 7,
+            difficultyLabel: 'Master',
             tideDuration: 65,
             baseTemperature: 26.0,
             currentStrength: 112,
@@ -629,6 +699,15 @@
                     { frac: 0.68, halfSpan: 30, blockedLane: 'full', safeLane: null, triggerProgress: 0.78, warningLead: 0.16, label: 'Abyssal Walk' },
                     { frac: 0.88, halfSpan: 28, blockedLane: 'full', safeLane: null, triggerProgress: 0.90, warningLead: 0.14, label: 'Beacon Spit' }
                 ]
+            },
+            thermalConfig: {
+                normalDuration: 7.0,
+                warmDuration: 14.5,
+                coolDuration: 14.5,
+                warmTargetDelta: 13.5,
+                coolTargetDelta: -11.5,
+                changeRate: 2.0,
+                initialNextExtreme: 'warm'
             },
             thermalZones: [
                 { x: 380, y: 615, width: 120, height: 45, deltaTemp: 7.5 },
@@ -735,11 +814,13 @@
 
     function loadLevel(levelNumber) {
         const levelData = getLevel(levelNumber);
+        const tc = levelData.thermalConfig || {};
         State.level = levelData.id;
+        State.score = 0;
         State.tideTimer = levelData.tideDuration;
         State.temperature = levelData.baseTemperature;
         State.thermalPhase = 'normal';
-        State.thermalNextExtreme = 'warm';
+        State.thermalNextExtreme = tc.initialNextExtreme === 'cool' ? 'cool' : 'warm';
         State.thermalPhaseTimer = 0;
         State.expansionLevel = 0;
         State.contractionLevel = 0;

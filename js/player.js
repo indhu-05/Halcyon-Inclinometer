@@ -448,7 +448,7 @@
                             State.tide.objectiveReached = true;
                         }
                         State.score += Math.round(150 + (State.tideTimer || 0) * 10 + (State.loadStability || 0) * 3);
-                        StateActions.completeLevel(levelData.id);
+                        StateActions.completeLevel(levelData.id, State.score);
                         const totalLvls = Tidepool.Levels && typeof Tidepool.Levels.getTotalLevels === 'function'
                             ? Tidepool.Levels.getTotalLevels()
                             : CONFIG.TOTAL_LEVELS;

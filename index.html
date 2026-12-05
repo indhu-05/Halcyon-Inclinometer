@@ -325,6 +325,67 @@
                     </div>
                 </div>
             </section>
+
+            <!-- Level Completion, Victory & Tide Failure Modal Overlay -->
+            <section
+                id="endgame-overlay"
+                class="endgame-overlay"
+                aria-label="Level Result Screen"
+                aria-hidden="true"
+            >
+                <div class="endgame-shell">
+                    <div class="menu-crest-bar" aria-hidden="true"></div>
+                    <span id="endgame-eyebrow" class="menu-eyebrow">Beacon Reached</span>
+                    <h2 id="endgame-title" class="endgame-title">Level Complete!</h2>
+                    <p id="endgame-subtitle" class="endgame-subtitle">Coastal objective complete.</p>
+
+                    <div id="endgame-unlock-pill" class="endgame-unlock-pill" hidden>
+                        Next coastal level unlocked!
+                    </div>
+
+                    <div class="endgame-stats">
+                        <div class="endgame-stat-box">
+                            <span class="endgame-stat-label">Level Score</span>
+                            <strong id="endgame-score" class="endgame-stat-value">0</strong>
+                        </div>
+                        <div class="endgame-stat-box">
+                            <span class="endgame-stat-label">Checkpoints</span>
+                            <strong id="endgame-checkpoints" class="endgame-stat-value">0 / 0</strong>
+                        </div>
+                        <div class="endgame-stat-box">
+                            <span id="endgame-tide-label" class="endgame-stat-label">Tide Left</span>
+                            <strong id="endgame-tide" class="endgame-stat-value">00:00</strong>
+                        </div>
+                    </div>
+
+                    <div class="endgame-actions">
+                        <button
+                            type="button"
+                            id="btn-end-continue"
+                            class="coastal-btn coastal-btn-primary"
+                        >
+                            <span>Continue</span>
+                            <span id="endgame-continue-tag" class="btn-tag">Next Level</span>
+                        </button>
+                        <div class="endgame-secondary-row">
+                            <button
+                                type="button"
+                                id="btn-end-restart"
+                                class="coastal-btn coastal-btn-secondary"
+                            >
+                                Restart
+                            </button>
+                            <button
+                                type="button"
+                                id="btn-end-menu"
+                                class="coastal-btn coastal-btn-secondary"
+                            >
+                                Main Menu
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </div>
     </main>
 

@@ -727,26 +727,30 @@
         const t = State.transition;
 
         if (t.readyAlpha > 0.01) {
-            drawAnimatedOverlayCard(ctx, t.readyAlpha, 560, 214, function (cardX, cardY) {
+            drawAnimatedOverlayCard(ctx, t.readyAlpha, 600, 232, function (cardX, cardY) {
                 ctx.fillStyle = PALETTE.BRASS;
                 ctx.font = '700 12px "Segoe UI", sans-serif';
-                ctx.fillText('COASTAL SURVEY \u00B7 LEVEL ' + levelData.id + ' OF ' + Levels.getTotalLevels(), W / 2, cardY + 36);
+                ctx.fillText('COASTAL SURVEY \u00B7 LEVEL ' + levelData.id + ' OF ' + Levels.getTotalLevels() + ' (' + (levelData.difficultyLabel || ('Tier ' + levelData.difficulty)) + ')', W / 2, cardY + 34);
 
                 ctx.fillStyle = PALETTE.TEXT_LIGHT;
-                ctx.font = '700 30px "Segoe UI", sans-serif';
-                ctx.fillText(CONFIG.GAME_TITLE, W / 2, cardY + 76);
+                ctx.font = '700 28px "Segoe UI", sans-serif';
+                ctx.fillText(levelData.name, W / 2, cardY + 70);
+
+                ctx.fillStyle = '#bae6fd';
+                ctx.font = '400 13.5px "Segoe UI", sans-serif';
+                ctx.fillText(levelData.objective || levelData.subtitle, W / 2, cardY + 102, 556);
 
                 ctx.fillStyle = PALETTE.TEXT_MUTED;
-                ctx.font = '400 15px "Segoe UI", sans-serif';
-                ctx.fillText(levelData.name + ' \u2014 ' + State.cargo.name + ' (' + State.cargo.weightKg.toFixed(1) + ' kg)', W / 2, cardY + 108);
+                ctx.font = '600 13.5px "Segoe UI", sans-serif';
+                ctx.fillText(State.cargo.name + ' (' + State.cargo.weightKg.toFixed(1) + ' kg)  \u00B7  Tide ' + levelData.tideDuration + 's', W / 2, cardY + 132);
 
                 ctx.fillStyle = PALETTE.FOAM;
                 ctx.font = '600 15px "Segoe UI", sans-serif';
-                ctx.fillText('Press SPACE or Tap to Launch  \u00B7  Move: WASD / Arrows', W / 2, cardY + 154);
+                ctx.fillText('Press SPACE or Tap to Launch  \u00B7  Move: WASD / Arrows', W / 2, cardY + 174);
 
                 ctx.fillStyle = PALETTE.TEXT_MUTED;
                 ctx.font = '400 13px "Segoe UI", sans-serif';
-                ctx.fillText('Pause: P / Esc   \u00B7   Reset: R', W / 2, cardY + 184);
+                ctx.fillText('Pause: P / Esc   \u00B7   Reset: R', W / 2, cardY + 204);
             });
         }
 
@@ -766,58 +770,7 @@
             });
         }
 
-        if (t.statusBannerAlpha > 0.01) {
-            const status = State.gameStatus;
-            const tide = State.tide || {};
-            if (status === CONFIG.STATUS.GAME_OVER) {
-                drawAnimatedOverlayCard(ctx, t.statusBannerAlpha, 540, 196, function (cardX, cardY) {
-                    ctx.fillStyle = '#7dd3fc';
-                    ctx.font = '700 12px "Segoe UI", sans-serif';
-                    ctx.fillText('MOON-TIDE CYCLE COMPLETE \u00B7 LEVEL ' + levelData.id, W / 2, cardY + 36);
-
-                    ctx.fillStyle = '#fb923c';
-                    ctx.font = '700 28px "Segoe UI", sans-serif';
-                    ctx.fillText('TIDE FLOODED THE ROUTE', W / 2, cardY + 72);
-
-                    ctx.fillStyle = PALETTE.TEXT_LIGHT;
-                    ctx.font = '600 14px "Segoe UI", sans-serif';
-                    ctx.fillText(tide.failureReason || 'Coastal route closed before reaching the beacon', W / 2, cardY + 104, 496);
-
-                    ctx.fillStyle = PALETTE.TEXT_MUTED;
-                    ctx.font = '400 13px "Segoe UI", sans-serif';
-                    const cpText = 'Checkpoints ' + (State.checkpointsReached || 0) + '/' + (State.totalCheckpoints || 0);
-                    const lvlText = 'Tide Level ' + (tide.levelPct || 100) + '% (' + (tide.moonPhaseName || 'High Tide') + ')';
-                    ctx.fillText(cpText + '   \u00B7   ' + lvlText, W / 2, cardY + 134);
-
-                    ctx.fillStyle = PALETTE.FOAM;
-                    ctx.font = '600 14px "Segoe UI", sans-serif';
-                    ctx.fillText('Press R, Space, or Click Restart to Retry', W / 2, cardY + 168);
-                });
-            } else {
-                const isVictory = status === CONFIG.STATUS.VICTORY;
-                drawAnimatedOverlayCard(ctx, t.statusBannerAlpha, 520, 186, function (cardX, cardY) {
-                    ctx.fillStyle = '#6ee7b7';
-                    ctx.font = '700 12px "Segoe UI", sans-serif';
-                    ctx.fillText(isVictory ? 'ALL 7 TIDEPOOL ROUTES SURVEYED' : 'BEACON REACHED BEFORE HIGH TIDE', W / 2, cardY + 36);
-
-                    ctx.fillStyle = PALETTE.BRASS;
-                    ctx.font = '700 28px "Segoe UI", sans-serif';
-                    ctx.fillText(isVictory ? 'COASTAL SURVEY VICTORY!' : 'LEVEL ' + levelData.id + ' COMPLETE!', W / 2, cardY + 74);
-
-                    ctx.fillStyle = PALETTE.TEXT_MUTED;
-                    ctx.font = '400 14px "Segoe UI", sans-serif';
-                    ctx.fillText('Tide Left ' + formatTideTime(State.tideTimer) + '   \u00B7   Score ' + State.score, W / 2, cardY + 110);
-
-                    ctx.fillStyle = PALETTE.FOAM;
-                    ctx.font = '600 14px "Segoe UI", sans-serif';
-                    ctx.fillText(
-                        isVictory ? 'Press R or Click Restart to Replay  \u00B7  M for Menu' : 'Press Space or Tap for Next Level  \u00B7  R to Replay',
-                        W / 2,
-                        cardY + 152
-                    );
-                });
-            }
-        }
+        // Terminal completion/failure screens are rendered via interactive HTML modal (#endgame-overlay).
     }
 
     /**

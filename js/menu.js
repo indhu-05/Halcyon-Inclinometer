@@ -11,6 +11,7 @@
     const { CONFIG, State, StateActions, Levels, Audio } = Tidepool;
 
     let overlayEl = null;
+    let endgameOverlayEl = null;
     let gameplayControlsEl = null;
     let touchControlsEl = null;
     let levelGridEl = null;
@@ -65,6 +66,47 @@
     }
 
     /**
+     * Generates a compact coastal SVG illustration banner tailored to each level's palette and terrain.
+     * @param {Object} lvl
+     * @param {boolean} unlocked
+     * @param {boolean} completed
+     * @returns {string}
+     */
+    function buildLevelCardArt(lvl, unlocked, completed) {
+        const sky = (lvl.environment && lvl.environment.skyTop) || '#cbe6f0';
+        const horizon = (lvl.environment && lvl.environment.skyHorizon) || '#f3e7d1';
+        const waterTop = (lvl.waterTint && lvl.waterTint.top) || '#5ebec9';
+        const waterDeep = (lvl.waterTint && lvl.waterTint.deep) || '#144555';
+        const cliff = (lvl.environment && lvl.environment.cliffBase) || '#4a5a5c';
+        const gradId = 'lvl-art-' + lvl.id;
+        const orbX = 28 + ((lvl.id * 37) % 160);
+        const orbColor = lvl.id >= 6 ? '#bae6fd' : '#fff3cf';
+
+        return (
+            '<div class="level-art-strip" aria-hidden="true">' +
+                '<svg class="level-art-svg" viewBox="0 0 240 44" preserveAspectRatio="none">' +
+                    '<defs>' +
+                        '<linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">' +
+                            '<stop offset="0%" stop-color="' + sky + '"/>' +
+                            '<stop offset="48%" stop-color="' + horizon + '"/>' +
+                            '<stop offset="50%" stop-color="' + waterTop + '"/>' +
+                            '<stop offset="100%" stop-color="' + waterDeep + '"/>' +
+                        '</linearGradient>' +
+                    '</defs>' +
+                    '<rect width="240" height="44" fill="url(#' + gradId + ')"/>' +
+                    '<circle cx="' + orbX + '" cy="13" r="6.5" fill="' + orbColor + '" opacity="0.88"/>' +
+                    '<path d="M0 24 Q45 ' + (14 + (lvl.id % 3) * 3) + ' 95 23 T190 21 T240 24 L240 44 L0 44 Z" fill="' + cliff + '" opacity="0.45"/>' +
+                    '<path d="M0 30 Q30 25 60 30 T120 30 T180 30 T240 30 L240 44 L0 44 Z" fill="' + waterDeep + '" opacity="0.58"/>' +
+                    '<path d="M0 31 Q30 27 60 31 T120 31 T180 31 T240 31" stroke="#f4fbfc" stroke-width="1.3" fill="none" opacity="0.65"/>' +
+                    (completed
+                        ? '<circle cx="222" cy="14" r="6" fill="#4cd98a" opacity="0.9"/><path d="M219 14 L221.3 16.3 L225.5 11.8" stroke="#0d2b36" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
+                        : (!unlocked ? '<rect x="215" y="12" width="12" height="9" rx="2" fill="rgba(13,40,54,0.85)" stroke="#9ad1de" stroke-width="1"/>' : '')) +
+                '</svg>' +
+            '</div>'
+        );
+    }
+
+    /**
      * Populates the 7 level slots inside the Level Selection grid.
      * Level 1 is unlocked initially; Levels 2-7 stay locked until previous levels are completed.
      */
@@ -72,16 +114,22 @@
         if (!levelGridEl) return;
 
         const levels = Levels.LEVEL_DEFINITIONS;
+        const bestScores = (State.progression && State.progression.bestScores) || {};
         levelGridEl.innerHTML = '';
 
         for (let i = 0; i < levels.length; i++) {
             const lvl = levels[i];
             const unlocked = StateActions.isLevelUnlocked(lvl.id);
             const completed = StateActions.isLevelCompleted(lvl.id);
+            const cargoInfo = CONFIG.CARGO_TYPES && CONFIG.CARGO_TYPES[lvl.cargoType];
+            const bestScore = bestScores[String(lvl.id)] || 0;
 
             const card = global.document.createElement('button');
             card.type = 'button';
-            card.className = 'level-card ' + (unlocked ? 'is-unlocked' : 'is-locked');
+            card.className =
+                'level-card ' +
+                (unlocked ? 'is-unlocked' : 'is-locked') +
+                (completed ? ' is-completed' : '');
             card.setAttribute('role', 'listitem');
             card.setAttribute('data-level-id', String(lvl.id));
             if (!unlocked) {
@@ -91,23 +139,34 @@
             let statusText = 'Locked';
             let statusClass = 'is-locked';
             if (completed) {
-                statusText = 'Completed';
+                statusText = '\u2713 Completed';
                 statusClass = 'is-done';
             } else if (unlocked) {
                 statusText = 'Unlocked';
                 statusClass = 'is-open';
             }
 
+            let pipsHtml = '';
+            for (let d = 1; d <= levels.length; d++) {
+                pipsHtml += '<span class="diff-pip' + (d <= lvl.difficulty ? ' is-filled' : '') + '"></span>';
+            }
+
+            const cargoWeight = cargoInfo ? cargoInfo.weightKg.toFixed(1) + ' kg' : '';
             const metaText = unlocked
-                ? lvl.subtitle
+                ? (lvl.difficultyLabel || ('Tier ' + lvl.difficulty)) + ' \u00B7 ' + cargoWeight + ' \u00B7 ' + lvl.tideDuration + 's Tide'
                 : 'Complete Level ' + (lvl.id - 1) + ' to unlock';
 
             card.innerHTML =
+                buildLevelCardArt(lvl, unlocked, completed) +
                 '<div class="level-card-top">' +
                     '<span class="level-number">Level ' + String(lvl.id).padStart(2, '0') + '</span>' +
                     '<span class="level-status-pill ' + statusClass + '">' + statusText + '</span>' +
                 '</div>' +
                 '<div class="level-name">' + lvl.name + '</div>' +
+                '<div class="level-diff-row">' +
+                    '<span class="level-diff-pips" aria-label="Difficulty ' + lvl.difficulty + ' of 7">' + pipsHtml + '</span>' +
+                    (completed && bestScore > 0 ? '<span class="level-best-score">Best ' + bestScore + '</span>' : '') +
+                '</div>' +
                 '<div class="level-meta">' + metaText + '</div>';
 
             attachButtonFeedback(card);
@@ -223,13 +282,92 @@
         syncOverlayWithStatus();
     }
 
+    function syncEndgameModal() {
+        if (!endgameOverlayEl) return;
+
+        const status = State.gameStatus;
+        const isLevelComplete = status === CONFIG.STATUS.LEVEL_COMPLETE;
+        const isVictory = status === CONFIG.STATUS.VICTORY;
+        const isFailure = status === CONFIG.STATUS.GAME_OVER;
+        const isTerminal = isLevelComplete || isVictory || isFailure;
+
+        endgameOverlayEl.classList.toggle('is-active', isTerminal);
+        endgameOverlayEl.classList.toggle('is-failure', isFailure);
+        endgameOverlayEl.setAttribute('aria-hidden', String(!isTerminal));
+
+        if (!isTerminal) return;
+
+        const lvl = Levels.getCurrentLevelData();
+        const totalLvls = Levels.getTotalLevels();
+        const eyebrowEl = global.document.getElementById('endgame-eyebrow');
+        const titleEl = global.document.getElementById('endgame-title');
+        const subtitleEl = global.document.getElementById('endgame-subtitle');
+        const unlockEl = global.document.getElementById('endgame-unlock-pill');
+        const scoreEl = global.document.getElementById('endgame-score');
+        const cpEl = global.document.getElementById('endgame-checkpoints');
+        const tideLabelEl = global.document.getElementById('endgame-tide-label');
+        const tideEl = global.document.getElementById('endgame-tide');
+        const continueBtn = global.document.getElementById('btn-end-continue');
+        const continueTag = global.document.getElementById('endgame-continue-tag');
+
+        const secs = Math.max(0, Math.ceil(State.tideTimer || 0));
+        const timeStr = String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
+
+        if (scoreEl) scoreEl.textContent = String(State.score || 0);
+        if (cpEl) cpEl.textContent = (State.checkpointsReached || 0) + ' / ' + (State.totalCheckpoints || 0);
+
+        if (isFailure) {
+            const tide = State.tide || {};
+            if (eyebrowEl) eyebrowEl.textContent = 'High Tide Failure \u00B7 Level ' + lvl.id;
+            if (titleEl) titleEl.textContent = 'Route Flooded';
+            if (subtitleEl) subtitleEl.textContent = tide.failureReason || 'The rising moon tide closed the coastal route before reaching the beacon.';
+            if (unlockEl) unlockEl.hidden = true;
+            if (tideLabelEl) tideLabelEl.textContent = 'Tide Level';
+            if (tideEl) tideEl.textContent = (tide.levelPct || 100) + '%';
+            if (continueBtn) continueBtn.hidden = true;
+        } else if (isVictory) {
+            if (eyebrowEl) eyebrowEl.textContent = 'All 7 Coastal Passages Complete';
+            if (titleEl) titleEl.textContent = 'Coastal Survey Victory!';
+            if (subtitleEl) subtitleEl.textContent = 'You conquered ' + lvl.name + ' and completed the full Halcyon Tidepool survey!';
+            if (unlockEl) {
+                unlockEl.hidden = false;
+                unlockEl.textContent = 'All 7 Levels Completed & Saved!';
+            }
+            if (tideLabelEl) tideLabelEl.textContent = 'Tide Left';
+            if (tideEl) tideEl.textContent = timeStr;
+            if (continueBtn) {
+                continueBtn.hidden = false;
+                if (continueTag) continueTag.textContent = 'Play Level 1';
+            }
+        } else {
+            const nextLvl = Levels.getLevel(Math.min(totalLvls, lvl.id + 1));
+            if (eyebrowEl) eyebrowEl.textContent = 'Beacon Reached \u00B7 Level ' + lvl.id + ' of ' + totalLvls;
+            if (titleEl) titleEl.textContent = lvl.name + ' Complete!';
+            if (subtitleEl) subtitleEl.textContent = 'Cargo delivered safely ahead of the rising moon tide.';
+            if (unlockEl) {
+                unlockEl.hidden = false;
+                unlockEl.textContent = 'Unlocked: Level ' + nextLvl.id + ' \u2014 ' + nextLvl.name;
+            }
+            if (tideLabelEl) tideLabelEl.textContent = 'Tide Left';
+            if (tideEl) tideEl.textContent = timeStr;
+            if (continueBtn) {
+                continueBtn.hidden = false;
+                if (continueTag) continueTag.textContent = 'Level ' + nextLvl.id;
+            }
+        }
+    }
+
     /**
-     * Synchronizes DOM menu & corner gameplay buttons with centralized State.gameStatus.
+     * Synchronizes DOM menu, endgame modal & corner gameplay buttons with State.gameStatus.
      */
     function syncOverlayWithStatus() {
         const isMenu = State.gameStatus === CONFIG.STATUS.MENU;
         const isPaused = State.gameStatus === CONFIG.STATUS.PAUSED;
         const isPlaying = State.gameStatus === CONFIG.STATUS.PLAYING;
+        const isTerminal =
+            State.gameStatus === CONFIG.STATUS.LEVEL_COMPLETE ||
+            State.gameStatus === CONFIG.STATUS.GAME_OVER ||
+            State.gameStatus === CONFIG.STATUS.VICTORY;
 
         if (overlayEl) {
             overlayEl.classList.toggle('is-active', isMenu);
@@ -237,8 +375,8 @@
         }
 
         if (gameplayControlsEl) {
-            gameplayControlsEl.classList.toggle('is-visible', !isMenu);
-            gameplayControlsEl.setAttribute('aria-hidden', String(isMenu));
+            gameplayControlsEl.classList.toggle('is-visible', !isMenu && !isTerminal);
+            gameplayControlsEl.setAttribute('aria-hidden', String(isMenu || isTerminal));
         }
 
         if (touchControlsEl) {
@@ -251,13 +389,12 @@
         }
 
         if (pauseBtnEl) {
-            const isTerminal =
-                State.gameStatus === CONFIG.STATUS.GAME_OVER ||
-                State.gameStatus === CONFIG.STATUS.LEVEL_COMPLETE ||
-                State.gameStatus === CONFIG.STATUS.VICTORY;
             pauseBtnEl.style.display = isTerminal ? 'none' : '';
             pauseBtnEl.textContent = isPaused ? 'Resume' : 'Pause';
         }
+
+        syncEndgameModal();
+        refreshSummaryBadges();
     }
 
     /**
@@ -324,6 +461,7 @@
      */
     function init() {
         overlayEl = global.document.getElementById('menu-overlay');
+        endgameOverlayEl = global.document.getElementById('endgame-overlay');
         gameplayControlsEl = global.document.getElementById('gameplay-controls');
         touchControlsEl = global.document.getElementById('touch-controls');
         levelGridEl = global.document.getElementById('level-grid');
@@ -406,6 +544,44 @@
         }
 
         bindSettingsControls();
+
+        const endContinueBtn = global.document.getElementById('btn-end-continue');
+        if (endContinueBtn) {
+            attachButtonFeedback(endContinueBtn);
+            endContinueBtn.addEventListener('click', function () {
+                if (Audio) {
+                    Audio.unlockFromGesture();
+                    Audio.playTransition();
+                }
+                const nextLevel = State.gameStatus === CONFIG.STATUS.VICTORY ? 1 : Math.min(Levels.getTotalLevels(), (State.level || 1) + 1);
+                launchLevel(nextLevel);
+            });
+        }
+
+        const endRestartBtn = global.document.getElementById('btn-end-restart');
+        if (endRestartBtn) {
+            attachButtonFeedback(endRestartBtn);
+            endRestartBtn.addEventListener('click', function () {
+                if (Audio) {
+                    Audio.unlockFromGesture();
+                    Audio.playClick();
+                }
+                launchLevel(State.level || 1);
+            });
+        }
+
+        const endMenuBtn = global.document.getElementById('btn-end-menu');
+        if (endMenuBtn) {
+            attachButtonFeedback(endMenuBtn);
+            endMenuBtn.addEventListener('click', function () {
+                if (Audio) {
+                    Audio.unlockFromGesture();
+                    Audio.playClick();
+                }
+                openMainMenu();
+            });
+        }
+
         renderLevelSlots();
         syncSettingsUI();
         refreshSummaryBadges();
