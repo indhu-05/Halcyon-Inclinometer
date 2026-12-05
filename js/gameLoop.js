@@ -54,6 +54,15 @@
         if (Tidepool.Audio && typeof Tidepool.Audio.updateGameplayAudio === 'function') {
             Tidepool.Audio.updateGameplayAudio(dt, Player.pathSpeed);
         }
+
+        if (Tidepool.Particles && typeof Tidepool.Particles.update === 'function') {
+            Tidepool.Particles.update(
+                dt,
+                State.gameStatus === CONFIG.STATUS.PLAYING
+                    ? { x: Player.x, y: Player.y, speed: Player.pathSpeed, facing: Player.facing }
+                    : null
+            );
+        }
     }
 
     /**

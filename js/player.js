@@ -347,6 +347,9 @@
                         if (Tidepool.Scoring && typeof Tidepool.Scoring.applyCollisionPenalty === 'function') {
                             Tidepool.Scoring.applyCollisionPenalty('blocked_section');
                         }
+                        if (Tidepool.Particles && typeof Tidepool.Particles.emitCollisionBurst === 'function') {
+                            Tidepool.Particles.emitCollisionBurst(blockCheck.section.cx, blockCheck.section.cy, false);
+                        }
                         if (Tidepool.Audio && typeof Tidepool.Audio.playCollision === 'function') {
                             Tidepool.Audio.playCollision(obsHit.type === 'cargo_obstacle');
                         }
@@ -424,6 +427,10 @@
                             Tidepool.Scoring.applyCollisionPenalty(obsHit.type);
                         }
 
+                        if (Tidepool.Particles && typeof Tidepool.Particles.emitCollisionBurst === 'function') {
+                            Tidepool.Particles.emitCollisionBurst(obsHit.hitX, obsHit.hitY, obsHit.type === 'cargo_obstacle');
+                        }
+
                         if (Tidepool.Audio && typeof Tidepool.Audio.playCollision === 'function') {
                             Tidepool.Audio.playCollision(obsHit.type === 'cargo_obstacle');
                         }
@@ -448,6 +455,9 @@
                             Tidepool.Scoring.awardCheckpoint(safeCheckpoint);
                         } else {
                             State.score += safeCheckpoint ? 125 : 80;
+                        }
+                        if (Tidepool.Particles && typeof Tidepool.Particles.emitCheckpointBurst === 'function') {
+                            Tidepool.Particles.emitCheckpointBurst(cp.x, cp.y, safeCheckpoint);
                         }
                         if (Tidepool.Audio && typeof Tidepool.Audio.playCheckpoint === 'function') {
                             Tidepool.Audio.playCheckpoint(safeCheckpoint);
@@ -592,6 +602,9 @@
                         if (Tidepool.Menu && typeof Tidepool.Menu.syncOverlayWithStatus === 'function') {
                             Tidepool.Menu.syncOverlayWithStatus();
                         }
+                        if (Tidepool.Particles && typeof Tidepool.Particles.emitAchievementBurst === 'function') {
+                            Tidepool.Particles.emitAchievementBurst(g.x, g.y);
+                        }
                         if (Tidepool.Audio && typeof Tidepool.Audio.playLevelComplete === 'function') {
                             Tidepool.Audio.playLevelComplete(nextStatus === CONFIG.STATUS.VICTORY);
                         } else if (Tidepool.Audio && typeof Tidepool.Audio.playTransition === 'function') {
@@ -639,6 +652,7 @@
             this.syncSprites(idleBob);
 
             const plumbAngleRad = (State.plumbBobAngle * Math.PI) / 180;
+            const plumbVelRad = ((State.plumbBobAngularVelocity || 0) * Math.PI) / 180;
             characterSprite.vx = this.vx;
             characterSprite.vy = this.vy;
             rigSprite.vx = this.vx;
@@ -647,7 +661,7 @@
             characterSprite.update(dt);
             rigSprite.update(dt);
             cargoSprite.update(dt);
-            plumbBobSprite.update(dt, plumbAngleRad);
+            plumbBobSprite.update(dt, plumbAngleRad, plumbVelRad);
         },
 
         render(ctx) {

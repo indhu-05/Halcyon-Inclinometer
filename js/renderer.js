@@ -116,8 +116,11 @@
             Environment.renderBackgroundAndMidground(ctx, levelData, State.elapsedTime, metrics.dpr);
         }
 
-        // Layer 3: Active player vessel
+        // Layer 3: Active player vessel & lightweight collision/achievement particles
         Player.render(ctx);
+        if (Tidepool.Particles && typeof Tidepool.Particles.render === 'function') {
+            Tidepool.Particles.render(ctx);
+        }
 
         // Layer 4: Subtle foreground depth silhouettes & soft cove vignette
         if (Environment) {

@@ -657,7 +657,15 @@
             ctx.closePath();
             ctx.fill();
 
-            // Brass finial orb
+            // Brass finial orb (with subtle celebratory emerald halo once reached)
+            if (isReached) {
+                const cpPulse = 0.72 + 0.28 * Math.sin(time * 4.2 + cp.id);
+                ctx.fillStyle = 'rgba(76, 217, 138, ' + (0.28 * cpPulse).toFixed(2) + ')';
+                ctx.beginPath();
+                ctx.arc(postX, postY - 23, 7.5 + cpPulse * 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
             ctx.fillStyle = isReached ? '#a9f5b4' : PALETTE.BRASS;
             ctx.beginPath();
             ctx.arc(postX, postY - 23, 3.2, 0, Math.PI * 2);
@@ -965,7 +973,17 @@
             ctx.stroke();
         }
 
-        // Translucent surface swell & crisp seafoam crest
+        // Translucent dual-layer surface swell & crisp seafoam crest
+        ctx.beginPath();
+        ctx.moveTo(0, WATER_SURFACE_Y + 3);
+        for (let x = 0; x <= W; x += 24) {
+            const backWaveY = WATER_SURFACE_Y + 2 + Math.cos(x * 0.013 - time * 1.1) * 3.2;
+            ctx.lineTo(x, backWaveY);
+        }
+        ctx.strokeStyle = 'rgba(244, 251, 252, 0.32)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
         ctx.beginPath();
         ctx.moveTo(0, WATER_SURFACE_Y);
         for (let x = 0; x <= W; x += 24) {
@@ -989,17 +1007,33 @@
         ctx.stroke();
         ctx.restore();
 
-        // 3. Calm water reflections inside rocky tidepools
+        // 3. Calm water reflections & concentric ripples inside rocky tidepools
         const pools = levelData.tidepools || [];
         ctx.save();
-        ctx.strokeStyle = 'rgba(244, 251, 252, 0.46)';
-        ctx.lineWidth = 1.5;
         for (let i = 0; i < pools.length; i++) {
             const pool = pools[i];
             const shimmer = Math.sin(time * 1.3 + i * 1.7) * 5;
+            ctx.strokeStyle = 'rgba(244, 251, 252, 0.46)';
+            ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.moveTo(pool.x - pool.rx * 0.42 + shimmer, pool.y + 1);
             ctx.lineTo(pool.x + pool.rx * 0.34 + shimmer, pool.y + 1);
+            ctx.stroke();
+
+            const ripPhase = ((time * 0.36 + i * 0.38) % 1);
+            const ripAlpha = (1 - ripPhase) * 0.28;
+            ctx.strokeStyle = 'rgba(204, 240, 246, ' + ripAlpha.toFixed(2) + ')';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.ellipse(
+                pool.x,
+                pool.y + 2,
+                pool.rx * (0.28 + ripPhase * 0.56),
+                pool.ry * (0.28 + ripPhase * 0.56),
+                0,
+                0,
+                Math.PI * 2
+            );
             ctx.stroke();
         }
         ctx.restore();
@@ -1035,25 +1069,37 @@
             ctx.restore();
         }
 
-        // 6. Destination beacon buoy
+        // 6. Destination beacon buoy with gentle rotating compass rays & pulsing beacon ring
         if (levelData.goalZone) {
             const g = levelData.goalZone;
             const bob = Math.sin(time * 2.1) * 3;
+            const pulse = 0.72 + 0.28 * Math.sin(time * 3.1);
             ctx.save();
 
+            // Rotating subtle brass beacon rays
+            ctx.strokeStyle = 'rgba(247, 201, 107, 0.26)';
+            ctx.lineWidth = 1.6;
+            for (let r = 0; r < 4; r++) {
+                const a = time * 0.65 + r * (Math.PI * 0.5);
+                ctx.beginPath();
+                ctx.moveTo(g.x + Math.cos(a) * (g.radius + 3), g.y + bob + Math.sin(a) * (g.radius + 3));
+                ctx.lineTo(g.x + Math.cos(a) * (g.radius + 11), g.y + bob + Math.sin(a) * (g.radius + 11));
+                ctx.stroke();
+            }
+
             // Outer soft glow
-            ctx.fillStyle = 'rgba(212, 163, 74, 0.14)';
+            ctx.fillStyle = 'rgba(212, 163, 74, ' + (0.14 * pulse + 0.04).toFixed(2) + ')';
             ctx.beginPath();
-            ctx.arc(g.x, g.y + bob, g.radius + 6, 0, Math.PI * 2);
+            ctx.arc(g.x, g.y + bob, g.radius + 6 + pulse * 3, 0, Math.PI * 2);
             ctx.fill();
 
-            ctx.strokeStyle = 'rgba(212, 163, 74, 0.65)';
+            ctx.strokeStyle = 'rgba(212, 163, 74, 0.72)';
             ctx.lineWidth = 2.2;
             ctx.beginPath();
             ctx.arc(g.x, g.y + bob, g.radius, 0, Math.PI * 2);
             ctx.stroke();
 
-            ctx.fillStyle = 'rgba(237, 224, 199, 0.26)';
+            ctx.fillStyle = 'rgba(237, 224, 199, 0.3)';
             ctx.beginPath();
             ctx.arc(g.x, g.y + bob, g.radius * 0.45, 0, Math.PI * 2);
             ctx.fill();
@@ -1087,10 +1133,18 @@
         drawSeaPlant(ctx, { x: 26, y: H + 2, height: 82, blades: 2, phase: 0.4 }, theme.kelpTint, time);
         drawSeaPlant(ctx, { x: W - 26, y: H + 2, height: 88, blades: 2, phase: 2.1 }, theme.kelpTint, time);
 
-        // Soft cove edge depth vignette (keeps center completely clear)
+        // Soft cove edge depth vignette + subtle warm/cool atmospheric edge tint
+        const exp = (State && State.expansionLevel) || 0;
+        const con = (State && State.contractionLevel) || 0;
+        const edgeTint = exp > 0.15
+            ? 'rgba(242, 153, 74, ' + (0.07 * exp).toFixed(3) + ')'
+            : con > 0.15
+                ? 'rgba(114, 210, 240, ' + (0.07 * con).toFixed(3) + ')'
+                : 'rgba(9, 28, 38, 0.16)';
+
         const vignette = ctx.createRadialGradient(W * 0.5, H * 0.5, W * 0.34, W * 0.5, H * 0.5, W * 0.72);
         vignette.addColorStop(0, 'rgba(9, 28, 38, 0)');
-        vignette.addColorStop(1, 'rgba(9, 28, 38, 0.16)');
+        vignette.addColorStop(1, edgeTint);
         ctx.globalAlpha = 1;
         ctx.fillStyle = vignette;
         ctx.fillRect(0, 0, W, H);

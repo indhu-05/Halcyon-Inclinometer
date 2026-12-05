@@ -193,8 +193,17 @@
                 c.fill();
                 c.stroke();
 
-                // Sea-green scarf / collar accent
+                // Sea-green scarf / collar accent with animated breeze flutter when walking
+                const scarfFlutter = Math.sin(this.stridePhase * 1.15 + this.idleTime * 2.5) * (1.2 + moveAmp * 3.4);
                 c.fillStyle = PALETTE.KELP;
+                c.beginPath();
+                c.moveTo(-6, -7 + breath);
+                c.quadraticCurveTo(-13 - moveAmp * 3, -5 + breath + scarfFlutter * 0.6, -15 - moveAmp * 4, -2 + breath + scarfFlutter);
+                c.quadraticCurveTo(-10, -1 + breath + scarfFlutter * 0.4, -5, -5 + breath);
+                c.closePath();
+                c.fill();
+                c.stroke();
+
                 c.beginPath();
                 c.ellipse(0, -6.5 + breath, 7.5, 3, 0, 0, Math.PI * 2);
                 c.fill();
@@ -417,18 +426,31 @@
                 c.fill();
                 c.stroke();
 
-                // Thermal expansion (warm orange) or contraction (cool cyan) aura around rig frame
+                // Thermal expansion (warm orange) or contraction (cool cyan) aura + micro shimmer particles
                 if (this.thermalExpansion > 0.08) {
-                    const glowAlpha = Math.min(0.45, this.thermalExpansion * 0.42);
+                    const shimmer = 0.8 + 0.2 * Math.sin(this.idleTime * 6.5);
+                    const glowAlpha = Math.min(0.45, this.thermalExpansion * 0.42) * shimmer;
                     c.strokeStyle = 'rgba(242, 153, 74, ' + glowAlpha.toFixed(2) + ')';
-                    c.lineWidth = 5.5;
+                    c.lineWidth = 5.5 + this.thermalExpansion * 1.4;
                     c.beginPath();
                     c.moveTo(-15, 10);
                     c.lineTo(0, this.pivotOffset.y);
                     c.lineTo(15, 10);
                     c.stroke();
+
+                    if (this.thermalExpansion > 0.3) {
+                        c.fillStyle = 'rgba(247, 201, 107, ' + (0.65 * this.thermalExpansion * shimmer).toFixed(2) + ')';
+                        for (let h = 0; h < 2; h++) {
+                            const rise = ((this.idleTime * 18 + h * 11) % 24);
+                            const hx = (h === 0 ? -9 : 9) + Math.sin(this.idleTime * 4 + h) * 2;
+                            c.beginPath();
+                            c.arc(hx, 8 - rise, 1.4, 0, Math.PI * 2);
+                            c.fill();
+                        }
+                    }
                 } else if (this.thermalContraction > 0.08) {
-                    const coolAlpha = Math.min(0.48, this.thermalContraction * 0.45);
+                    const shimmer = 0.8 + 0.2 * Math.sin(this.idleTime * 5.2);
+                    const coolAlpha = Math.min(0.48, this.thermalContraction * 0.45) * shimmer;
                     c.strokeStyle = 'rgba(114, 210, 240, ' + coolAlpha.toFixed(2) + ')';
                     c.lineWidth = 5.2;
                     c.beginPath();
@@ -436,6 +458,14 @@
                     c.lineTo(0, this.pivotOffset.y);
                     c.lineTo(15, 10);
                     c.stroke();
+
+                    if (this.thermalContraction > 0.3) {
+                        c.fillStyle = 'rgba(224, 247, 255, ' + (0.7 * this.thermalContraction * shimmer).toFixed(2) + ')';
+                        c.beginPath();
+                        c.arc(-8, -6 + Math.sin(this.idleTime * 3) * 2, 1.3, 0, Math.PI * 2);
+                        c.arc(8, -10 + Math.cos(this.idleTime * 3) * 2, 1.3, 0, Math.PI * 2);
+                        c.fill();
+                    }
                 }
 
                 // Arched brass & driftwood inclinometer A-frame
@@ -580,19 +610,39 @@
             this.angularVelocity = 0;
         }
 
-        update(dt, physicsAngleRad) {
+        update(dt, physicsAngleRad, angularVelRad) {
             super.update(dt);
             if (typeof physicsAngleRad === 'number') {
                 this.swingAngle = physicsAngleRad;
             } else {
                 this.swingAngle = Math.sin(this.idleTime * 2.1) * 0.035;
             }
+            this.angularVelocity = typeof angularVelRad === 'number' ? angularVelRad : 0;
             this.rotation = this.swingAngle;
         }
 
         render(ctx) {
             const { PALETTE } = CONFIG;
             const effLen = this.length * (this.lengthMultiplier || 1);
+            const vel = this.angularVelocity || 0;
+
+            // Subtle velocity motion-trail arc behind the brass plumb-bob tip during brisk swings
+            if (Math.abs(vel) > 0.35 && this.visible && this.alpha > 0.05) {
+                const trailSpan = Math.max(-0.34, Math.min(0.34, -vel * 0.14));
+                ctx.save();
+                ctx.globalAlpha *= this.alpha * Math.min(0.42, Math.abs(vel) * 0.22);
+                ctx.translate(this.x, this.y);
+                ctx.strokeStyle = PALETTE.BRASS;
+                ctx.lineWidth = 2.0;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                const baseA = Math.PI * 0.5 - this.rotation * this.facing;
+                const a1 = baseA;
+                const a2 = baseA + trailSpan * this.facing;
+                ctx.arc(0, 0, (effLen + 3) * this.scale, Math.min(a1, a2), Math.max(a1, a2));
+                ctx.stroke();
+                ctx.restore();
+            }
 
             this.withTransform(ctx, function (c) {
                 c.lineJoin = 'round';
@@ -790,13 +840,21 @@
                 c.lineTo(5, -8);
                 c.stroke();
 
-                // Subtle Center-of-Mass marker dot showing load distribution offset
-                const comMarkX = Math.max(-7, Math.min(7, this.centerOffsetX * 1.6));
+                // Subtle Center-of-Mass marker dot & dynamic fluid/pressure shimmer inside cargo
+                const shimmerShift = Math.sin(this.idleTime * 3.4) * (1.2 + (1 - this.stability) * 2.5);
+                const comMarkX = Math.max(-7, Math.min(7, this.centerOffsetX * 1.6 + shimmerShift * 0.25));
                 const comMarkY = -3 - Math.min(5, this.centerOffsetY * 3.2);
                 c.fillStyle = PALETTE.FOAM;
                 c.beginPath();
                 c.arc(comMarkX, comMarkY, 1.5, 0, Math.PI * 2);
                 c.fill();
+
+                c.strokeStyle = 'rgba(244, 251, 252, 0.38)';
+                c.lineWidth = 1;
+                c.beginPath();
+                c.moveTo(-4, -5 + shimmerShift * 0.18);
+                c.lineTo(4, -5 - shimmerShift * 0.18);
+                c.stroke();
             });
         }
     }

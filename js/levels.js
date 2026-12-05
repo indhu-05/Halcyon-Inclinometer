@@ -867,6 +867,10 @@
             Tidepool.Scoring.resetForLevel();
         }
 
+        if (Tidepool.Particles && typeof Tidepool.Particles.clear === 'function') {
+            Tidepool.Particles.clear();
+        }
+
         if (Tidepool.Player && typeof Tidepool.Player.reset === 'function') {
             Tidepool.Player.reset(levelData.spawn);
         }
