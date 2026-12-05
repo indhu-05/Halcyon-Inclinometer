@@ -233,6 +233,7 @@
 
             if (State.gameStatus === CONFIG.STATUS.PLAYING && route) {
                 const prevDistance = this.pathDistance;
+                const prevDistanceMeters = State.pathDistanceMeters || 0;
                 const prevSpeed = this.pathSpeed;
                 const prevBalance = State.balance;
 
@@ -343,6 +344,9 @@
                         col.boundaryCooldown = 0.7;
                         col.flashTimer = 0.34;
                         col.shakeTimer = 0.16;
+                        if (Tidepool.Scoring && typeof Tidepool.Scoring.applyCollisionPenalty === 'function') {
+                            Tidepool.Scoring.applyCollisionPenalty('blocked_section');
+                        }
                         if (Tidepool.Audio && typeof Tidepool.Audio.playCollision === 'function') {
                             Tidepool.Audio.playCollision();
                         }
@@ -416,6 +420,10 @@
                             CONFIG.PHYSICS.MAX_TILT_DEG
                         );
 
+                        if (Tidepool.Scoring && typeof Tidepool.Scoring.applyCollisionPenalty === 'function') {
+                            Tidepool.Scoring.applyCollisionPenalty(obsHit.type);
+                        }
+
                         if (Tidepool.Audio && typeof Tidepool.Audio.playCollision === 'function') {
                             Tidepool.Audio.playCollision();
                         }
@@ -432,38 +440,17 @@
                     if (this.pathDistance >= cp.dist && State.reachedCheckpointIds.indexOf(cp.id) === -1) {
                         State.reachedCheckpointIds.push(cp.id);
                         State.checkpointsReached = State.reachedCheckpointIds.length;
-                        State.score += 50;
+                        const safeCheckpoint =
+                            State.balanceZone === 'safe' &&
+                            !State.unsafeTiltWarning &&
+                            col.recoveryTimer <= 0;
+                        if (Tidepool.Scoring && typeof Tidepool.Scoring.awardCheckpoint === 'function') {
+                            Tidepool.Scoring.awardCheckpoint(safeCheckpoint);
+                        } else {
+                            State.score += safeCheckpoint ? 125 : 80;
+                        }
                         if (Tidepool.Audio && typeof Tidepool.Audio.playCheckpoint === 'function') {
                             Tidepool.Audio.playCheckpoint();
-                        }
-                    }
-                }
-
-                // Check destination beacon goal reached before moon-tide route closure
-                if (levelData.goalZone) {
-                    const g = levelData.goalZone;
-                    const distToGoal = Math.hypot(this.x - g.x, this.y - g.y);
-                    if (this.pathDistance >= route.totalLength - 18 || distToGoal <= g.radius + 8) {
-                        if (State.tide) {
-                            State.tide.objectiveReached = true;
-                        }
-                        State.score += Math.round(150 + (State.tideTimer || 0) * 10 + (State.loadStability || 0) * 3);
-                        StateActions.completeLevel(levelData.id, State.score);
-                        const totalLvls = Tidepool.Levels && typeof Tidepool.Levels.getTotalLevels === 'function'
-                            ? Tidepool.Levels.getTotalLevels()
-                            : CONFIG.TOTAL_LEVELS;
-                        const nextStatus = levelData.id >= totalLvls
-                            ? CONFIG.STATUS.VICTORY
-                            : CONFIG.STATUS.LEVEL_COMPLETE;
-                        StateActions.setGameStatus(nextStatus);
-                        if (Tidepool.Input && typeof Tidepool.Input.clearInputs === 'function') {
-                            Tidepool.Input.clearInputs();
-                        }
-                        if (Tidepool.Menu && typeof Tidepool.Menu.syncOverlayWithStatus === 'function') {
-                            Tidepool.Menu.syncOverlayWithStatus();
-                        }
-                        if (Tidepool.Audio && typeof Tidepool.Audio.playTransition === 'function') {
-                            Tidepool.Audio.playTransition();
                         }
                     }
                 }
@@ -566,6 +553,50 @@
                     warnIntensity,
                     Physics.clamp(dt * 8, 0, 1)
                 );
+
+                // Update dynamic balance, safe navigation, unsafe penalties & nearby hazards
+                if (Tidepool.Scoring && typeof Tidepool.Scoring.update === 'function') {
+                    Tidepool.Scoring.update(dt, levelData, {
+                        prevDistanceMeters: prevDistanceMeters,
+                        currentDistanceMeters: sample.meters,
+                        speed: this.pathSpeed
+                    });
+                }
+
+                // Check destination beacon goal reached before moon-tide route closure
+                if (levelData.goalZone) {
+                    const g = levelData.goalZone;
+                    const distToGoal = Math.hypot(this.x - g.x, this.y - g.y);
+                    if (this.pathDistance >= route.totalLength - 18 || distToGoal <= g.radius + 8) {
+                        if (State.tide) {
+                            State.tide.objectiveReached = true;
+                        }
+                        let ratingCode = 'B';
+                        if (Tidepool.Scoring && typeof Tidepool.Scoring.finalizeLevelScore === 'function') {
+                            const finalResult = Tidepool.Scoring.finalizeLevelScore(levelData);
+                            ratingCode = finalResult.rating;
+                        } else {
+                            State.score += Math.round(150 + (State.tideTimer || 0) * 10 + (State.loadStability || 0) * 3);
+                        }
+                        StateActions.completeLevel(levelData.id, State.score, ratingCode);
+                        const totalLvls = Tidepool.Levels && typeof Tidepool.Levels.getTotalLevels === 'function'
+                            ? Tidepool.Levels.getTotalLevels()
+                            : CONFIG.TOTAL_LEVELS;
+                        const nextStatus = levelData.id >= totalLvls
+                            ? CONFIG.STATUS.VICTORY
+                            : CONFIG.STATUS.LEVEL_COMPLETE;
+                        StateActions.setGameStatus(nextStatus);
+                        if (Tidepool.Input && typeof Tidepool.Input.clearInputs === 'function') {
+                            Tidepool.Input.clearInputs();
+                        }
+                        if (Tidepool.Menu && typeof Tidepool.Menu.syncOverlayWithStatus === 'function') {
+                            Tidepool.Menu.syncOverlayWithStatus();
+                        }
+                        if (Tidepool.Audio && typeof Tidepool.Audio.playTransition === 'function') {
+                            Tidepool.Audio.playTransition();
+                        }
+                    }
+                }
 
                 if ((State.unsafeTiltWarning || (ed && ed.inDangerZone)) && !wasUnsafe && warningCooldown <= 0) {
                     warningCooldown = 2.4;

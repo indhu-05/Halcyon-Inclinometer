@@ -10,6 +10,43 @@
     const Tidepool = (global.Tidepool = global.Tidepool || {});
     const { CONFIG, State, Levels, Temperature } = Tidepool;
 
+    // Smooth visual interpolation cache for HUD meters and score counters
+    const hudAnim = {
+        levelId: -1,
+        score: 0,
+        balanceStability: 100,
+        loadStability: 100,
+        routePct: 0,
+        tideProgress: 0
+    };
+
+    function updateHudSmoothing() {
+        const dt = Math.min(0.05, Math.max(0.001, State.deltaTime || 0.016));
+        const targetScore = State.score || 0;
+        const targetBal = typeof State.balanceStability === 'number' ? State.balanceStability : 100;
+        const targetLoad = typeof State.loadStability === 'number' ? State.loadStability : 100;
+        const targetRoute = State.pathProgress || 0;
+        const targetTide = State.tide ? (State.tide.progress || 0) : 0;
+
+        if (hudAnim.levelId !== State.level || (targetScore === 0 && targetRoute === 0 && State.gameStatus === CONFIG.STATUS.READY)) {
+            hudAnim.levelId = State.level;
+            hudAnim.score = targetScore;
+            hudAnim.balanceStability = targetBal;
+            hudAnim.loadStability = targetLoad;
+            hudAnim.routePct = targetRoute;
+            hudAnim.tideProgress = targetTide;
+            return;
+        }
+
+        const fastStep = Math.min(1, dt * 10);
+        const barStep = Math.min(1, dt * 12);
+        hudAnim.score += (targetScore - hudAnim.score) * fastStep;
+        hudAnim.balanceStability += (targetBal - hudAnim.balanceStability) * barStep;
+        hudAnim.loadStability += (targetLoad - hudAnim.loadStability) * barStep;
+        hudAnim.routePct += (targetRoute - hudAnim.routePct) * barStep;
+        hudAnim.tideProgress += (targetTide - hudAnim.tideProgress) * barStep;
+    }
+
     /**
      * Traces a rounded rectangle path with fallback for older Canvas 2D contexts.
      * @param {CanvasRenderingContext2D} ctx
@@ -145,7 +182,7 @@
         drawPanel(ctx, x, y, w, h, border, isCritical ? 2 : 1.5);
 
         const { PALETTE } = CONFIG;
-        const stability = Math.max(0, Math.min(100, Math.round(State.balanceStability)));
+        const stability = Math.max(0, Math.min(100, Math.round(hudAnim.balanceStability)));
         const zoneColor = getStabilityColor(State.balanceZone);
 
         ctx.fillStyle = PALETTE.TEXT_MUTED;
@@ -176,7 +213,7 @@
      */
     function renderCargoGauge(ctx, x, y, w, h) {
         const { PALETTE } = CONFIG;
-        const loadPct = Math.max(0, Math.min(100, Math.round(State.loadStability)));
+        const loadPct = Math.max(0, Math.min(100, Math.round(hudAnim.loadStability)));
         const loadZone = getZoneFromPercent(loadPct);
         const loadColor = getStabilityColor(loadZone);
         const isUnsafe = State.unsafeTiltWarning;
@@ -462,7 +499,7 @@
 
         const distM = Math.max(0, Math.round(State.pathDistanceMeters || 0));
         const totalM = Math.max(1, Math.round(State.pathTotalMeters || 1));
-        const pct = Math.max(0, Math.min(100, State.pathProgress || 0));
+        const pct = Math.max(0, Math.min(100, hudAnim.routePct || 0));
 
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 11px "Segoe UI", sans-serif';
@@ -611,12 +648,14 @@
         const col = State.collision;
         const ed = State.eddies;
         const tide = State.tide;
+        const hz = State.hazards;
         const hasCollisionAlert = col && (col.flashTimer > 0 || col.recoveryTimer > 0.45) && col.lastMessage;
         const hasTideWarning = tide && (tide.warningActive || tide.urgentWarning) && tide.warningMessage;
         const hasDangerEddy = ed && ed.inDangerZone;
         const hasTiltAlert = State.unsafeTiltWarning || State.balanceZone === 'critical';
+        const hasNearbyHazard = hz && hz.nearbyCount > 0 && hz.warningText;
 
-        if (!hasCollisionAlert && !hasTideWarning && !hasDangerEddy && !hasTiltAlert) return;
+        if (!hasCollisionAlert && !hasTideWarning && !hasDangerEddy && !hasTiltAlert && !hasNearbyHazard) return;
 
         const { LOGICAL_WIDTH: W } = CONFIG.CANVAS;
         const pulse = 0.76 + 0.24 * Math.sin(State.elapsedTime * 11);
@@ -624,6 +663,7 @@
         let message = '';
         let isCritical = State.balanceZone === 'critical';
         let isOceanAlert = false;
+        let isCautionOnly = false;
 
         if (hasCollisionAlert) {
             message = col.lastMessage;
@@ -643,10 +683,16 @@
         } else if (hasDangerEddy) {
             message = ed.dangerMessage || 'DANGER EDDY CORE \u2014 STEER OUT OF TURBULENT VORTEX!';
             isCritical = true;
-        } else {
+        } else if (hasTiltAlert) {
             message = isCritical
                 ? 'UNSAFE CARGO TILT \u2014 COUNTER-STEER TO STABILIZE'
                 : 'CARGO BALANCE CAUTION \u2014 EASE TURNS';
+        } else if (hasNearbyHazard) {
+            message = 'NEARBY HAZARD: ' + hz.warningText;
+            isCautionOnly = true;
+            if (hz.nearestKind === 'eddy_danger' || hz.nearestKind === 'tide_warning') {
+                isOceanAlert = true;
+            }
         }
 
         const pillW = 410;
@@ -655,7 +701,7 @@
         const pillY = 74;
 
         ctx.save();
-        ctx.globalAlpha *= pulse;
+        ctx.globalAlpha *= isCautionOnly ? 0.92 : pulse;
         if (isOceanAlert) {
             ctx.fillStyle = isCritical ? 'rgba(12, 68, 102, 0.94)' : 'rgba(14, 84, 112, 0.9)';
             ctx.strokeStyle = isCritical ? '#7dd3fc' : '#38bdf8';
@@ -778,6 +824,55 @@
      * @param {CanvasRenderingContext2D} ctx
      * @param {Object} levelData
      */
+    /**
+     * Renders the live Score, saved High Score, and transient bonus/penalty delta tag.
+     */
+    function renderScorePanel(ctx, x, y, w, h) {
+        const { PALETTE } = CONFIG;
+        const sc = State.scoring || {};
+        const hasEvent = sc.eventTimer > 0 && sc.lastEventText;
+        const isBonus = sc.lastEventKind === 'bonus';
+        const isPenalty = sc.lastEventKind === 'penalty';
+
+        const border = hasEvent
+            ? (isBonus ? 'rgba(76, 217, 138, 0.85)' : isPenalty ? 'rgba(235, 94, 85, 0.85)' : PALETTE.HUD_BORDER)
+            : PALETTE.HUD_BORDER;
+
+        drawPanel(ctx, x, y, w, h, border, hasEvent ? 1.8 : 1.5);
+
+        ctx.fillStyle = PALETTE.TEXT_MUTED;
+        ctx.font = '600 10px "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('SCORE', x + 10, y + 17);
+
+        if (hasEvent && sc.lastDelta !== 0) {
+            const sign = sc.lastDelta > 0 ? '+' : '';
+            ctx.fillStyle = isBonus ? '#6ee7b7' : '#fb7185';
+            ctx.font = '700 10px "Segoe UI", sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(sign + sc.lastDelta, x + w - 8, y + 17);
+        } else {
+            const best = (State.progression && State.progression.bestScores && State.progression.bestScores[String(State.level)]) || 0;
+            if (best > 0) {
+                ctx.fillStyle = PALETTE.BRASS;
+                ctx.font = '700 9px "Segoe UI", sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText('BEST ' + best, x + w - 8, y + 17);
+            }
+        }
+
+        const displayScore = Math.max(0, Math.round(hudAnim.score));
+        ctx.fillStyle = hasEvent && isPenalty ? '#fca5a5' : PALETTE.TEXT_LIGHT;
+        ctx.font = '700 19px "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(String(displayScore).padStart(5, '0'), x + 10, y + 41, w - 20);
+    }
+
+    /**
+     * Renders the complete coastal HUD layer onto the Canvas.
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {Object} levelData
+     */
     function render(ctx, levelData) {
         const { PALETTE } = CONFIG;
         const menuAlpha = State.transition ? State.transition.menuAlpha : 0;
@@ -787,21 +882,16 @@
             return;
         }
 
+        updateHudSmoothing();
+
         const topY = 16;
         const panelH = 52;
 
         ctx.save();
         ctx.globalAlpha = hudAlpha;
 
-        // 1. Score panel
-        drawPanel(ctx, 20, topY, 110, panelH);
-        ctx.fillStyle = PALETTE.TEXT_MUTED;
-        ctx.font = '600 10px "Segoe UI", sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText('SCORE', 30, topY + 18);
-        ctx.fillStyle = PALETTE.TEXT_LIGHT;
-        ctx.font = '700 19px "Segoe UI", sans-serif';
-        ctx.fillText(String(State.score).padStart(5, '0'), 30, topY + 41, 90);
+        // 1. Score & High Score panel
+        renderScorePanel(ctx, 20, topY, 110, panelH);
 
         // 2. Level panel
         drawPanel(ctx, 138, topY, 174, panelH);

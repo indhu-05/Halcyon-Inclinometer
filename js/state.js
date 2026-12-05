@@ -25,7 +25,8 @@
             progression: {
                 unlockedLevel: 1,
                 completedLevels: [],
-                bestScores: {}
+                bestScores: {},
+                bestRatings: {}
             }
         };
 
@@ -73,6 +74,17 @@
                             }
                         }
                         defaults.progression.bestScores = cleanScores;
+                    }
+                    if (parsed.progression.bestRatings && typeof parsed.progression.bestRatings === 'object') {
+                        const validRatings = ['S', 'A', 'B', 'C'];
+                        const cleanRatings = {};
+                        for (let lvl = 1; lvl <= CONFIG.TOTAL_LEVELS; lvl++) {
+                            const r = parsed.progression.bestRatings[String(lvl)];
+                            if (validRatings.indexOf(r) !== -1) {
+                                cleanRatings[String(lvl)] = r;
+                            }
+                        }
+                        defaults.progression.bestRatings = cleanRatings;
                     }
                 }
             }
@@ -204,6 +216,32 @@
                 failureReason: '',
                 objectiveReached: false
             },
+            scoring: {
+                balancePoints: 0,
+                navigationPoints: 0,
+                checkpointBonus: 0,
+                timeBonus: 0,
+                stabilityBonus: 0,
+                penalties: 0,
+                stabilitySampleSum: 0,
+                stabilitySampleCount: 0,
+                avgStability: 100,
+                unsafeHoldTimer: 0,
+                lastDelta: 0,
+                lastEventText: '',
+                lastEventKind: 'neutral',
+                eventTimer: 0,
+                rating: 'B',
+                ratingTitle: 'Coastal Crew',
+                isNewBest: false
+            },
+            hazards: {
+                nearbyCount: 0,
+                nearestLabel: '',
+                nearestKind: 'none',
+                nearestDistanceM: null,
+                warningText: ''
+            },
             gameStatus: CONFIG.STATUS.MENU,
 
             // Persistent audio & level progression state
@@ -216,7 +254,8 @@
             progression: {
                 unlockedLevel: persisted.progression.unlockedLevel,
                 completedLevels: persisted.progression.completedLevels.slice(),
-                bestScores: Object.assign({}, persisted.progression.bestScores)
+                bestScores: Object.assign({}, persisted.progression.bestScores),
+                bestRatings: Object.assign({}, persisted.progression.bestRatings)
             },
 
             // Smooth visual transition state (updated each frame by GameLoop)
@@ -312,6 +351,8 @@
         };
         GameState.tideTimer = fresh.tideTimer;
         GameState.tide = Object.assign({}, fresh.tide, { closures: [] });
+        GameState.scoring = Object.assign({}, fresh.scoring);
+        GameState.hazards = Object.assign({}, fresh.hazards);
         GameState.gameStatus = targetStatus || CONFIG.STATUS.READY;
         GameState.transition.previousStatus = GameState.gameStatus;
         if (GameState.gameStatus === CONFIG.STATUS.MENU) {
@@ -399,11 +440,12 @@
     }
 
     /**
-     * Marks a level completed, records its best score, and unlocks the next level.
+     * Marks a level completed, records its best score and rating, and unlocks the next level.
      * @param {number} levelNumber
      * @param {number} [levelScore=0]
+     * @param {string} [levelRating]
      */
-    function completeLevel(levelNumber, levelScore) {
+    function completeLevel(levelNumber, levelScore, levelRating) {
         if (levelNumber < 1 || levelNumber > CONFIG.TOTAL_LEVELS) return;
 
         if (!isLevelCompleted(levelNumber)) {
@@ -414,6 +456,15 @@
             const key = String(levelNumber);
             const prevBest = GameState.progression.bestScores[key] || 0;
             GameState.progression.bestScores[key] = Math.max(prevBest, Math.round(levelScore));
+        }
+
+        const ratingOrder = { S: 4, A: 3, B: 2, C: 1 };
+        if (levelRating && ratingOrder[levelRating]) {
+            const key = String(levelNumber);
+            const prevRating = GameState.progression.bestRatings[key];
+            if (!prevRating || ratingOrder[levelRating] > ratingOrder[prevRating]) {
+                GameState.progression.bestRatings[key] = levelRating;
+            }
         }
 
         if (levelNumber >= GameState.progression.unlockedLevel && levelNumber < CONFIG.TOTAL_LEVELS) {

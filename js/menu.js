@@ -115,6 +115,7 @@
 
         const levels = Levels.LEVEL_DEFINITIONS;
         const bestScores = (State.progression && State.progression.bestScores) || {};
+        const bestRatings = (State.progression && State.progression.bestRatings) || {};
         levelGridEl.innerHTML = '';
 
         for (let i = 0; i < levels.length; i++) {
@@ -123,6 +124,7 @@
             const completed = StateActions.isLevelCompleted(lvl.id);
             const cargoInfo = CONFIG.CARGO_TYPES && CONFIG.CARGO_TYPES[lvl.cargoType];
             const bestScore = bestScores[String(lvl.id)] || 0;
+            const bestRating = bestRatings[String(lvl.id)] || '';
 
             const card = global.document.createElement('button');
             card.type = 'button';
@@ -165,7 +167,7 @@
                 '<div class="level-name">' + lvl.name + '</div>' +
                 '<div class="level-diff-row">' +
                     '<span class="level-diff-pips" aria-label="Difficulty ' + lvl.difficulty + ' of 7">' + pipsHtml + '</span>' +
-                    (completed && bestScore > 0 ? '<span class="level-best-score">Best ' + bestScore + '</span>' : '') +
+                    (completed && bestScore > 0 ? '<span class="level-best-score">' + (bestRating ? bestRating + ' \u00B7 ' : '') + 'Best ' + bestScore + '</span>' : '') +
                 '</div>' +
                 '<div class="level-meta">' + metaText + '</div>';
 
@@ -309,9 +311,19 @@
         const tideEl = global.document.getElementById('endgame-tide');
         const continueBtn = global.document.getElementById('btn-end-continue');
         const continueTag = global.document.getElementById('endgame-continue-tag');
+        const ratingRow = global.document.getElementById('endgame-rating-row');
+        const ratingBadge = global.document.getElementById('endgame-rating-badge');
+        const ratingTitle = global.document.getElementById('endgame-rating-title');
+        const newBestEl = global.document.getElementById('endgame-new-best');
+        const breakdownEl = global.document.getElementById('endgame-breakdown');
+        const bdBalanceEl = global.document.getElementById('bd-balance');
+        const bdCheckpointsEl = global.document.getElementById('bd-checkpoints');
+        const bdBonusEl = global.document.getElementById('bd-bonus');
+        const bdPenaltiesEl = global.document.getElementById('bd-penalties');
 
         const secs = Math.max(0, Math.ceil(State.tideTimer || 0));
         const timeStr = String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
+        const sc = State.scoring || {};
 
         if (scoreEl) scoreEl.textContent = String(State.score || 0);
         if (cpEl) cpEl.textContent = (State.checkpointsReached || 0) + ' / ' + (State.totalCheckpoints || 0);
@@ -321,38 +333,57 @@
             if (eyebrowEl) eyebrowEl.textContent = 'High Tide Failure \u00B7 Level ' + lvl.id;
             if (titleEl) titleEl.textContent = 'Route Flooded';
             if (subtitleEl) subtitleEl.textContent = tide.failureReason || 'The rising moon tide closed the coastal route before reaching the beacon.';
+            if (ratingRow) ratingRow.hidden = true;
+            if (breakdownEl) breakdownEl.hidden = true;
             if (unlockEl) unlockEl.hidden = true;
             if (tideLabelEl) tideLabelEl.textContent = 'Tide Level';
             if (tideEl) tideEl.textContent = (tide.levelPct || 100) + '%';
             if (continueBtn) continueBtn.hidden = true;
-        } else if (isVictory) {
-            if (eyebrowEl) eyebrowEl.textContent = 'All 7 Coastal Passages Complete';
-            if (titleEl) titleEl.textContent = 'Coastal Survey Victory!';
-            if (subtitleEl) subtitleEl.textContent = 'You conquered ' + lvl.name + ' and completed the full Halcyon Tidepool survey!';
-            if (unlockEl) {
-                unlockEl.hidden = false;
-                unlockEl.textContent = 'All 7 Levels Completed & Saved!';
-            }
-            if (tideLabelEl) tideLabelEl.textContent = 'Tide Left';
-            if (tideEl) tideEl.textContent = timeStr;
-            if (continueBtn) {
-                continueBtn.hidden = false;
-                if (continueTag) continueTag.textContent = 'Play Level 1';
-            }
         } else {
-            const nextLvl = Levels.getLevel(Math.min(totalLvls, lvl.id + 1));
-            if (eyebrowEl) eyebrowEl.textContent = 'Beacon Reached \u00B7 Level ' + lvl.id + ' of ' + totalLvls;
-            if (titleEl) titleEl.textContent = lvl.name + ' Complete!';
-            if (subtitleEl) subtitleEl.textContent = 'Cargo delivered safely ahead of the rising moon tide.';
-            if (unlockEl) {
-                unlockEl.hidden = false;
-                unlockEl.textContent = 'Unlocked: Level ' + nextLvl.id + ' \u2014 ' + nextLvl.name;
-            }
-            if (tideLabelEl) tideLabelEl.textContent = 'Tide Left';
-            if (tideEl) tideEl.textContent = timeStr;
-            if (continueBtn) {
-                continueBtn.hidden = false;
-                if (continueTag) continueTag.textContent = 'Level ' + nextLvl.id;
+            if (ratingRow) ratingRow.hidden = false;
+            if (ratingBadge) ratingBadge.textContent = sc.rating || 'B';
+            if (ratingTitle) ratingTitle.textContent = sc.ratingTitle || 'Coastal Crew';
+            if (newBestEl) newBestEl.hidden = !sc.isNewBest;
+
+            if (breakdownEl) breakdownEl.hidden = false;
+            const balPts = Math.round((sc.balancePoints || 0) + (sc.navigationPoints || 0));
+            const cpPts = Math.round(sc.checkpointBonus || 0);
+            const timeStabPts = Math.round((sc.timeBonus || 0) + (sc.stabilityBonus || 0));
+            const penPts = Math.round(sc.penalties || 0);
+            if (bdBalanceEl) bdBalanceEl.textContent = '+' + balPts;
+            if (bdCheckpointsEl) bdCheckpointsEl.textContent = '+' + cpPts;
+            if (bdBonusEl) bdBonusEl.textContent = '+' + timeStabPts;
+            if (bdPenaltiesEl) bdPenaltiesEl.textContent = '-' + penPts;
+
+            if (isVictory) {
+                if (eyebrowEl) eyebrowEl.textContent = 'All 7 Coastal Passages Complete';
+                if (titleEl) titleEl.textContent = 'Coastal Survey Victory!';
+                if (subtitleEl) subtitleEl.textContent = 'You conquered ' + lvl.name + ' and completed the full Halcyon Tidepool survey!';
+                if (unlockEl) {
+                    unlockEl.hidden = false;
+                    unlockEl.textContent = 'All 7 Levels Completed & Saved!';
+                }
+                if (tideLabelEl) tideLabelEl.textContent = 'Tide Left';
+                if (tideEl) tideEl.textContent = timeStr;
+                if (continueBtn) {
+                    continueBtn.hidden = false;
+                    if (continueTag) continueTag.textContent = 'Play Level 1';
+                }
+            } else {
+                const nextLvl = Levels.getLevel(Math.min(totalLvls, lvl.id + 1));
+                if (eyebrowEl) eyebrowEl.textContent = 'Beacon Reached \u00B7 Level ' + lvl.id + ' of ' + totalLvls;
+                if (titleEl) titleEl.textContent = lvl.name + ' Complete!';
+                if (subtitleEl) subtitleEl.textContent = 'Cargo delivered safely ahead of the rising moon tide.';
+                if (unlockEl) {
+                    unlockEl.hidden = false;
+                    unlockEl.textContent = 'Unlocked: Level ' + nextLvl.id + ' \u2014 ' + nextLvl.name;
+                }
+                if (tideLabelEl) tideLabelEl.textContent = 'Tide Left';
+                if (tideEl) tideEl.textContent = timeStr;
+                if (continueBtn) {
+                    continueBtn.hidden = false;
+                    if (continueTag) continueTag.textContent = 'Level ' + nextLvl.id;
+                }
             }
         }
     }

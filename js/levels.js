@@ -863,6 +863,10 @@
             Tidepool.Eddies.resetForLevel(levelData);
         }
 
+        if (Tidepool.Scoring && typeof Tidepool.Scoring.resetForLevel === 'function') {
+            Tidepool.Scoring.resetForLevel();
+        }
+
         if (Tidepool.Player && typeof Tidepool.Player.reset === 'function') {
             Tidepool.Player.reset(levelData.spawn);
         }

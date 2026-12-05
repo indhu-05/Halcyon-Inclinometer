@@ -339,6 +339,15 @@
                     <h2 id="endgame-title" class="endgame-title">Level Complete!</h2>
                     <p id="endgame-subtitle" class="endgame-subtitle">Coastal objective complete.</p>
 
+                    <div id="endgame-rating-row" class="endgame-rating-row" hidden>
+                        <span id="endgame-rating-badge" class="endgame-rating-badge">A</span>
+                        <div class="endgame-rating-meta">
+                            <span class="endgame-rating-label">Completion Rating</span>
+                            <strong id="endgame-rating-title" class="endgame-rating-title">Steady Navigator</strong>
+                        </div>
+                        <span id="endgame-new-best" class="endgame-new-best" hidden>NEW HIGH SCORE!</span>
+                    </div>
+
                     <div id="endgame-unlock-pill" class="endgame-unlock-pill" hidden>
                         Next coastal level unlocked!
                     </div>
@@ -355,6 +364,25 @@
                         <div class="endgame-stat-box">
                             <span id="endgame-tide-label" class="endgame-stat-label">Tide Left</span>
                             <strong id="endgame-tide" class="endgame-stat-value">00:00</strong>
+                        </div>
+                    </div>
+
+                    <div id="endgame-breakdown" class="endgame-breakdown" hidden>
+                        <div class="breakdown-item">
+                            <span>Balance &amp; Nav</span>
+                            <strong id="bd-balance">+0</strong>
+                        </div>
+                        <div class="breakdown-item">
+                            <span>Checkpoints</span>
+                            <strong id="bd-checkpoints">+0</strong>
+                        </div>
+                        <div class="breakdown-item">
+                            <span>Time &amp; Stability</span>
+                            <strong id="bd-bonus">+0</strong>
+                        </div>
+                        <div class="breakdown-item is-penalty">
+                            <span>Penalties</span>
+                            <strong id="bd-penalties">-0</strong>
                         </div>
                     </div>
 
@@ -399,6 +427,7 @@
     <script defer src="js/temperature.js"></script>
     <script defer src="js/eddies.js"></script>
     <script defer src="js/tide.js"></script>
+    <script defer src="js/scoring.js"></script>
     <script defer src="js/physics.js"></script>
     <script defer src="js/collision.js"></script>
     <script defer src="js/sprites.js"></script>

@@ -10,7 +10,7 @@
 
     const CONFIG = Object.freeze({
         GAME_TITLE: 'Tidepool Eddy Inclinometer',
-        VERSION: '0.15.0-phase15',
+        VERSION: '0.16.0-phase16',
 
         STORAGE_KEY: 'tidepool_eddy_inclinometer_v1',
 
@@ -225,6 +225,22 @@
             URGENT_TIMER_SEC: 18,      // Countdown caution threshold (s)
             CRITICAL_TIMER_SEC: 8,     // Countdown critical warning threshold (s)
             TRAPPED_FAIL_DELAY: 1.1    // Grace beat (s) when trapped behind a newly flooded full closure
+        }),
+
+        // Scoring rules, bonuses, penalties & hazard alert radius (Phase 16)
+        SCORING: Object.freeze({
+            SAFE_BALANCE_PER_METER: 2.8,
+            MODERATE_BALANCE_PER_METER: 1.2,
+            SAFE_NAV_BONUS_PER_SEC: 4.0,
+            CHECKPOINT_BASE_BONUS: 80,
+            CHECKPOINT_SAFE_BONUS: 45,
+            COLLISION_PENALTY: 35,
+            CARGO_COLLISION_PENALTY: 55,
+            UNSAFE_LOAD_PENALTY_PER_SEC: 16,
+            UNSAFE_PENALTY_GRACE_SEC: 0.45,
+            TIME_BONUS_PER_SEC: 14,
+            STABILITY_COMPLETION_MULT: 4.0,
+            NEARBY_HAZARD_RANGE_PX: 150
         }),
 
         // Neat coastal visual palette (soft blue, sea green, sandy beige, natural rock)
