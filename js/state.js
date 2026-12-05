@@ -17,6 +17,7 @@
     function loadPersistedData() {
         const defaults = {
             settings: {
+                muted: false,
                 soundEnabled: true,
                 soundVolume: 0.75,
                 musicEnabled: true,
@@ -38,6 +39,9 @@
             const parsed = JSON.parse(raw);
             if (parsed && typeof parsed === 'object') {
                 if (parsed.settings && typeof parsed.settings === 'object') {
+                    if (typeof parsed.settings.muted === 'boolean') {
+                        defaults.settings.muted = parsed.settings.muted;
+                    }
                     if (typeof parsed.settings.soundEnabled === 'boolean') {
                         defaults.settings.soundEnabled = parsed.settings.soundEnabled;
                     }
@@ -246,6 +250,7 @@
 
             // Persistent audio & level progression state
             settings: {
+                muted: persisted.settings.muted,
                 soundEnabled: persisted.settings.soundEnabled,
                 soundVolume: persisted.settings.soundVolume,
                 musicEnabled: persisted.settings.musicEnabled,
@@ -481,6 +486,9 @@
     function updateSettings(partialSettings) {
         if (!partialSettings || typeof partialSettings !== 'object') return;
 
+        if (typeof partialSettings.muted === 'boolean') {
+            GameState.settings.muted = partialSettings.muted;
+        }
         if (typeof partialSettings.soundEnabled === 'boolean') {
             GameState.settings.soundEnabled = partialSettings.soundEnabled;
         }

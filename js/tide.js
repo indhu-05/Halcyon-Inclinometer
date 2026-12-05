@@ -43,7 +43,9 @@
         if (Tidepool.Menu && typeof Tidepool.Menu.syncOverlayWithStatus === 'function') {
             Tidepool.Menu.syncOverlayWithStatus();
         }
-        if (Tidepool.Audio && typeof Tidepool.Audio.playLocked === 'function') {
+        if (Tidepool.Audio && typeof Tidepool.Audio.playFailure === 'function') {
+            Tidepool.Audio.playFailure();
+        } else if (Tidepool.Audio && typeof Tidepool.Audio.playLocked === 'function') {
             Tidepool.Audio.playLocked();
         }
     }
@@ -177,8 +179,15 @@
                 c.secondsLeft = remainingFrac * tide.duration;
 
                 if (tide.progress >= c.triggerProgress) {
+                    const justClosed = c.state !== 'closed';
                     c.state = 'closed';
                     c.floodAmount = Math.min(1, c.floodAmount + clampedDt * 2.1);
+
+                    if (justClosed && playerDist <= c.dist + c.halfSpan + 80) {
+                        if (Tidepool.Audio && typeof Tidepool.Audio.playRouteBlocked === 'function') {
+                            Tidepool.Audio.playRouteBlocked();
+                        }
+                    }
 
                     // Only count as blocking/trapping ahead if the player hasn't crossed it yet
                     if (playerDist < c.dist - c.halfSpan) {

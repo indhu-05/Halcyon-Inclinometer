@@ -348,7 +348,7 @@
                             Tidepool.Scoring.applyCollisionPenalty('blocked_section');
                         }
                         if (Tidepool.Audio && typeof Tidepool.Audio.playCollision === 'function') {
-                            Tidepool.Audio.playCollision();
+                            Tidepool.Audio.playCollision(obsHit.type === 'cargo_obstacle');
                         }
                     }
                 }
@@ -425,7 +425,7 @@
                         }
 
                         if (Tidepool.Audio && typeof Tidepool.Audio.playCollision === 'function') {
-                            Tidepool.Audio.playCollision();
+                            Tidepool.Audio.playCollision(obsHit.type === 'cargo_obstacle');
                         }
                     }
                 }
@@ -450,7 +450,7 @@
                             State.score += safeCheckpoint ? 125 : 80;
                         }
                         if (Tidepool.Audio && typeof Tidepool.Audio.playCheckpoint === 'function') {
-                            Tidepool.Audio.playCheckpoint();
+                            Tidepool.Audio.playCheckpoint(safeCheckpoint);
                         }
                     }
                 }
@@ -592,7 +592,9 @@
                         if (Tidepool.Menu && typeof Tidepool.Menu.syncOverlayWithStatus === 'function') {
                             Tidepool.Menu.syncOverlayWithStatus();
                         }
-                        if (Tidepool.Audio && typeof Tidepool.Audio.playTransition === 'function') {
+                        if (Tidepool.Audio && typeof Tidepool.Audio.playLevelComplete === 'function') {
+                            Tidepool.Audio.playLevelComplete(nextStatus === CONFIG.STATUS.VICTORY);
+                        } else if (Tidepool.Audio && typeof Tidepool.Audio.playTransition === 'function') {
                             Tidepool.Audio.playTransition();
                         }
                     }

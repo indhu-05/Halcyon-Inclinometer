@@ -199,34 +199,70 @@
      */
     function syncSettingsUI() {
         const s = State.settings;
+        const isMuted = Boolean(s.muted);
+        const masterToggle = global.document.getElementById('toggle-mute');
+        const masterDesc = global.document.getElementById('desc-master-audio');
+        const masterCard = global.document.getElementById('card-setting-master');
+        const soundCard = global.document.getElementById('card-setting-sound');
+        const musicCard = global.document.getElementById('card-setting-music');
         const soundToggle = global.document.getElementById('toggle-sound');
         const musicToggle = global.document.getElementById('toggle-music');
         const soundRange = global.document.getElementById('range-sound');
         const musicRange = global.document.getElementById('range-music');
         const soundValue = global.document.getElementById('value-sound');
         const musicValue = global.document.getElementById('value-music');
+        const hudMuteBtn = global.document.getElementById('btn-hud-mute');
+
+        if (masterToggle) {
+            masterToggle.classList.toggle('is-on', !isMuted);
+            masterToggle.classList.toggle('is-muted-warn', isMuted);
+            masterToggle.setAttribute('aria-checked', String(!isMuted));
+            const textEl = masterToggle.querySelector('.toggle-text');
+            if (textEl) textEl.textContent = isMuted ? 'MUTED' : 'ON';
+        }
+        if (masterCard) masterCard.classList.toggle('is-muted', isMuted);
+        if (masterDesc) {
+            masterDesc.textContent = isMuted
+                ? 'All game audio is muted — toggle ON to restore ocean ambience and SFX'
+                : 'All coastal music, ocean waves, and gameplay sound effects active';
+        }
 
         if (soundToggle) {
-            soundToggle.classList.toggle('is-on', s.soundEnabled);
+            soundToggle.classList.toggle('is-on', s.soundEnabled && !isMuted);
             soundToggle.setAttribute('aria-checked', String(s.soundEnabled));
             const textEl = soundToggle.querySelector('.toggle-text');
-            if (textEl) textEl.textContent = s.soundEnabled ? 'ON' : 'OFF';
+            if (textEl) textEl.textContent = isMuted ? 'MUTED' : (s.soundEnabled ? 'ON' : 'OFF');
         }
 
         if (musicToggle) {
-            musicToggle.classList.toggle('is-on', s.musicEnabled);
+            musicToggle.classList.toggle('is-on', s.musicEnabled && !isMuted);
             musicToggle.setAttribute('aria-checked', String(s.musicEnabled));
             const textEl = musicToggle.querySelector('.toggle-text');
-            if (textEl) textEl.textContent = s.musicEnabled ? 'ON' : 'OFF';
+            if (textEl) textEl.textContent = isMuted ? 'MUTED' : (s.musicEnabled ? 'ON' : 'OFF');
         }
+
+        if (soundCard) soundCard.classList.toggle('is-muted', isMuted || !s.soundEnabled);
+        if (musicCard) musicCard.classList.toggle('is-muted', isMuted || !s.musicEnabled);
 
         const soundPct = Math.round(s.soundVolume * 100);
         const musicPct = Math.round(s.musicVolume * 100);
 
-        if (soundRange) soundRange.value = String(soundPct);
-        if (musicRange) musicRange.value = String(musicPct);
-        if (soundValue) soundValue.textContent = soundPct + '%';
-        if (musicValue) musicValue.textContent = musicPct + '%';
+        if (soundRange) {
+            soundRange.value = String(soundPct);
+            soundRange.disabled = isMuted || !s.soundEnabled;
+        }
+        if (musicRange) {
+            musicRange.value = String(musicPct);
+            musicRange.disabled = isMuted || !s.musicEnabled;
+        }
+        if (soundValue) soundValue.textContent = (isMuted || !s.soundEnabled) ? 'Muted' : (soundPct + '%');
+        if (musicValue) musicValue.textContent = (isMuted || !s.musicEnabled) ? 'Muted' : (musicPct + '%');
+
+        if (hudMuteBtn) {
+            hudMuteBtn.classList.toggle('is-muted', isMuted);
+            hudMuteBtn.setAttribute('aria-pressed', String(isMuted));
+            hudMuteBtn.textContent = isMuted ? 'Audio: OFF' : 'Audio: ON';
+        }
     }
 
     /**
@@ -432,19 +468,32 @@
      * Wires settings toggle and volume slider events.
      */
     function bindSettingsControls() {
+        const masterToggle = global.document.getElementById('toggle-mute');
         const soundToggle = global.document.getElementById('toggle-sound');
         const musicToggle = global.document.getElementById('toggle-music');
         const soundRange = global.document.getElementById('range-sound');
         const musicRange = global.document.getElementById('range-music');
 
+        if (masterToggle) {
+            attachButtonFeedback(masterToggle);
+            masterToggle.addEventListener('click', function () {
+                if (Audio && typeof Audio.toggleMute === 'function') {
+                    Audio.toggleMute();
+                } else {
+                    StateActions.updateSettings({ muted: !State.settings.muted });
+                }
+                syncSettingsUI();
+            });
+        }
+
         if (soundToggle) {
             attachButtonFeedback(soundToggle);
             soundToggle.addEventListener('click', function () {
                 if (Audio) Audio.unlockFromGesture();
-                StateActions.updateSettings({ soundEnabled: !State.settings.soundEnabled });
+                StateActions.updateSettings({ soundEnabled: !State.settings.soundEnabled, muted: false });
                 syncSettingsUI();
                 if (Audio) {
-                    Audio.syncVolumes();
+                    Audio.syncMusicPlayback();
                     if (State.settings.soundEnabled) Audio.playClick();
                 }
             });
@@ -454,7 +503,7 @@
             attachButtonFeedback(musicToggle);
             musicToggle.addEventListener('click', function () {
                 if (Audio) Audio.unlockFromGesture();
-                StateActions.updateSettings({ musicEnabled: !State.settings.musicEnabled });
+                StateActions.updateSettings({ musicEnabled: !State.settings.musicEnabled, muted: false });
                 syncSettingsUI();
                 if (Audio) {
                     Audio.syncMusicPlayback();
@@ -532,6 +581,18 @@
             const hudButtons = gameplayControlsEl.querySelectorAll('button');
             for (let i = 0; i < hudButtons.length; i++) {
                 attachButtonFeedback(hudButtons[i]);
+            }
+
+            const hudMuteBtn = global.document.getElementById('btn-hud-mute');
+            if (hudMuteBtn) {
+                hudMuteBtn.addEventListener('click', function () {
+                    if (Audio && typeof Audio.toggleMute === 'function') {
+                        Audio.toggleMute();
+                    } else {
+                        StateActions.updateSettings({ muted: !State.settings.muted });
+                    }
+                    syncSettingsUI();
+                });
             }
 
             if (pauseBtnEl) {
@@ -631,6 +692,7 @@
         launchLevel,
         renderLevelSlots,
         syncOverlayWithStatus,
+        syncSettingsUI,
         getCurrentView
     };
 })(window);

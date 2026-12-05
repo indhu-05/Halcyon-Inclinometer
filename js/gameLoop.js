@@ -50,6 +50,10 @@
         if (Tide && typeof Tide.update === 'function') {
             Tide.update(dt, levelData);
         }
+
+        if (Tidepool.Audio && typeof Tidepool.Audio.updateGameplayAudio === 'function') {
+            Tidepool.Audio.updateGameplayAudio(dt, Player.pathSpeed);
+        }
     }
 
     /**

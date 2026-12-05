@@ -157,6 +157,7 @@
         const coolTargetDelta = typeof tc.coolTargetDelta === 'number' ? tc.coolTargetDelta : T.COOL_TARGET_DELTA;
         const changeRate = typeof tc.changeRate === 'number' ? tc.changeRate : T.CHANGE_RATE_PER_SEC;
 
+        const prevPhase = State.thermalPhase;
         if (State.thermalPhase === 'normal' && State.thermalPhaseTimer >= normalDur) {
             State.thermalPhase = State.thermalNextExtreme === 'cool' ? 'cool' : 'warm';
             State.thermalPhaseTimer = 0;
@@ -168,6 +169,10 @@
             State.thermalPhase = 'normal';
             State.thermalNextExtreme = 'warm';
             State.thermalPhaseTimer = 0;
+        }
+
+        if (State.thermalPhase !== prevPhase && Tidepool.Audio && typeof Tidepool.Audio.playThermalShift === 'function') {
+            Tidepool.Audio.playThermalShift(State.thermalPhase);
         }
 
         // Continuous ambient coastal ripple + phase target + thermal zone delta
@@ -216,8 +221,12 @@
      */
     function setThermalPhase(phase) {
         if (phase === 'normal' || phase === 'warm' || phase === 'cool') {
+            const changed = State.thermalPhase !== phase;
             State.thermalPhase = phase;
             State.thermalPhaseTimer = 0;
+            if (changed && Tidepool.Audio && typeof Tidepool.Audio.playThermalShift === 'function') {
+                Tidepool.Audio.playThermalShift(phase);
+            }
         }
     }
 

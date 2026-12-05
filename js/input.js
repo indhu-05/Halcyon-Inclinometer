@@ -133,6 +133,11 @@
                 }
             } else if (event.code === 'KeyR') {
                 handleReset();
+            } else if (event.code === 'KeyN' && Tidepool.Audio && typeof Tidepool.Audio.toggleMute === 'function') {
+                Tidepool.Audio.toggleMute();
+                if (Tidepool.Menu && typeof Tidepool.Menu.syncSettingsUI === 'function') {
+                    Tidepool.Menu.syncSettingsUI();
+                }
             } else if (event.code === 'KeyM' && Tidepool.Menu) {
                 clearInputs();
                 Tidepool.Menu.openMainMenu();

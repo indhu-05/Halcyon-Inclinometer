@@ -45,6 +45,16 @@
             <div id="gameplay-controls" class="gameplay-controls" aria-hidden="true">
                 <button
                     type="button"
+                    id="btn-hud-mute"
+                    class="coastal-pill-btn"
+                    data-action="toggle-mute"
+                    aria-label="Mute or Unmute Audio"
+                    aria-pressed="false"
+                >
+                    Audio: ON
+                </button>
+                <button
+                    type="button"
                     id="btn-hud-pause"
                     class="coastal-pill-btn"
                     data-action="toggle-pause"
@@ -178,7 +188,26 @@
 
                         <div class="menu-scroll-area">
                             <div class="settings-list">
-                                <div class="setting-card">
+                                <div class="setting-card" id="card-setting-master">
+                                    <div class="setting-row">
+                                        <div>
+                                            <h3 class="setting-label">Master Audio</h3>
+                                            <p id="desc-master-audio" class="setting-desc">All coastal music, ocean waves, and gameplay sound effects active</p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            id="toggle-mute"
+                                            class="coastal-toggle is-on"
+                                            role="switch"
+                                            aria-checked="true"
+                                        >
+                                            <span class="toggle-knob"></span>
+                                            <span class="toggle-text">ON</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="setting-card" id="card-setting-sound">
                                     <div class="setting-row">
                                         <div>
                                             <h3 class="setting-label">Sound Effects</h3>
@@ -209,7 +238,7 @@
                                     </div>
                                 </div>
 
-                                <div class="setting-card">
+                                <div class="setting-card" id="card-setting-music">
                                     <div class="setting-row">
                                         <div>
                                             <h3 class="setting-label">Ocean Music</h3>
