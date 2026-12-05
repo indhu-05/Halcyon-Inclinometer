@@ -661,7 +661,7 @@
                 obstacleSpecs: [
                     { frac: 0.14, lane: 1, kind: 'rock', label: 'Maelstrom Rock', width: 24, height: 16 },
                     { frac: 0.28, lane: -1, kind: 'arch', label: 'Abyssal Beam', width: 24, height: 14, cargoOnly: true },
-                    { frac: 0.50, lane: 1, kind: 'rock', label: 'Basalt Fang', width: 24, height: 16 },
+                    { frac: 0.47, lane: 1, kind: 'rock', label: 'Basalt Fang', width: 24, height: 16 },
                     { frac: 0.63, lane: -1, kind: 'arch', label: 'Vortex Arch', width: 24, height: 14, cargoOnly: true },
                     { frac: 0.78, lane: 1, kind: 'rock', label: 'Tide Boulder', width: 24, height: 16 },
                     { frac: 0.92, lane: -1, kind: 'arch', label: 'Beacon Piling', width: 22, height: 14, cargoOnly: true }
