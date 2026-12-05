@@ -732,9 +732,9 @@
             const spec = obsSpecs[i];
             const dist = route.totalLength * spec.frac;
             const sample = Path.sampleAtDistance(route, dist);
-            const laneOffset = spec.lane * (spec.cargoOnly ? 14 : 21);
+            const laneOffset = spec.lane * (spec.cargoOnly ? 16 : 25);
             const cx = sample.x + sample.normalX * laneOffset;
-            const cy = sample.y + sample.normalY * laneOffset + (spec.cargoOnly ? 4 : 2);
+            const cy = sample.y + sample.normalY * laneOffset + (spec.cargoOnly ? 2 : 0);
             const w = spec.width || 22;
             const h = spec.height || 16;
 

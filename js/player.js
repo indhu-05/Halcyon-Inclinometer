@@ -10,7 +10,7 @@
     const Tidepool = (global.Tidepool = global.Tidepool || {});
     const { CONFIG, State, StateActions, Physics, Collision, Path, Sprites } = Tidepool;
 
-    const MAX_LATERAL_OFFSET = 13;
+    const MAX_LATERAL_OFFSET = 15;
 
     const characterSprite = new Sprites.PlayerCharacterSprite({
         x: CONFIG.PLAYER.START_X - 24,
@@ -351,7 +351,7 @@
                             Tidepool.Particles.emitCollisionBurst(blockCheck.section.cx, blockCheck.section.cy, false);
                         }
                         if (Tidepool.Audio && typeof Tidepool.Audio.playCollision === 'function') {
-                            Tidepool.Audio.playCollision(obsHit.type === 'cargo_obstacle');
+                            Tidepool.Audio.playCollision(false);
                         }
                     }
                 }

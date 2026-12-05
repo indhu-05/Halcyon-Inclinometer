@@ -12,6 +12,7 @@
 
     const pressedKeys = new Set();
     const touchState = { left: false, right: false, laneDir: 0 };
+    const _moveVec = { x: 0, y: 0 };
     let leftBtnEl = null;
     let rightBtnEl = null;
     let canvasEl = null;
@@ -310,7 +311,9 @@
      */
     function getMovementVector() {
         if (State.gameStatus !== CONFIG.STATUS.PLAYING) {
-            return { x: 0, y: 0 };
+            _moveVec.x = 0;
+            _moveVec.y = 0;
+            return _moveVec;
         }
 
         let x = 0;
@@ -328,7 +331,9 @@
             y *= invSqrt2;
         }
 
-        return { x, y };
+        _moveVec.x = x;
+        _moveVec.y = y;
+        return _moveVec;
     }
 
     /**

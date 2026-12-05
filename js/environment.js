@@ -16,6 +16,9 @@
     let cacheCtx = null;
     let cachedLevelId = -1;
     let cachedDpr = 0;
+    let cachedVignette = null;
+    let cachedVignetteCtx = null;
+    let cachedVignetteTint = '';
 
     /**
      * Resolves merged environment theme settings for a given level.
@@ -1137,16 +1140,20 @@
         const exp = (State && State.expansionLevel) || 0;
         const con = (State && State.contractionLevel) || 0;
         const edgeTint = exp > 0.15
-            ? 'rgba(242, 153, 74, ' + (0.07 * exp).toFixed(3) + ')'
+            ? 'rgba(242, 153, 74, ' + (0.07 * exp).toFixed(2) + ')'
             : con > 0.15
-                ? 'rgba(114, 210, 240, ' + (0.07 * con).toFixed(3) + ')'
+                ? 'rgba(114, 210, 240, ' + (0.07 * con).toFixed(2) + ')'
                 : 'rgba(9, 28, 38, 0.16)';
 
-        const vignette = ctx.createRadialGradient(W * 0.5, H * 0.5, W * 0.34, W * 0.5, H * 0.5, W * 0.72);
-        vignette.addColorStop(0, 'rgba(9, 28, 38, 0)');
-        vignette.addColorStop(1, edgeTint);
+        if (!cachedVignette || cachedVignetteCtx !== ctx || cachedVignetteTint !== edgeTint) {
+            cachedVignette = ctx.createRadialGradient(W * 0.5, H * 0.5, W * 0.34, W * 0.5, H * 0.5, W * 0.72);
+            cachedVignette.addColorStop(0, 'rgba(9, 28, 38, 0)');
+            cachedVignette.addColorStop(1, edgeTint);
+            cachedVignetteCtx = ctx;
+            cachedVignetteTint = edgeTint;
+        }
         ctx.globalAlpha = 1;
-        ctx.fillStyle = vignette;
+        ctx.fillStyle = cachedVignette;
         ctx.fillRect(0, 0, W, H);
 
         ctx.restore();
@@ -1158,6 +1165,9 @@
     function invalidateCache() {
         cachedLevelId = -1;
         cachedDpr = 0;
+        cachedVignette = null;
+        cachedVignetteCtx = null;
+        cachedVignetteTint = '';
     }
 
     Tidepool.Environment = {

@@ -158,15 +158,22 @@
         const momentDeg = Math.sin(rigTiltRad) * comY * weightRatio * P.CARGO_MOMENT_GAIN * 20;
         const inertiaFactor = 1 + weightRatio * 0.22;
 
-        return {
-            totalMass: totalMass,
-            weightRatio: weightRatio,
-            comX: comX,
-            comY: comY,
-            loadTiltBiasDeg: loadTiltBiasDeg,
-            momentDeg: momentDeg,
-            inertiaFactor: inertiaFactor
-        };
+        return _comOutSet(totalMass, weightRatio, comX, comY, loadTiltBiasDeg, momentDeg, inertiaFactor);
+    }
+
+    const _comOut = {
+        totalMass: 20, weightRatio: 0.4, comX: 0, comY: 0.25,
+        loadTiltBiasDeg: 0, momentDeg: 0, inertiaFactor: 1
+    };
+    function _comOutSet(totalMass, weightRatio, comX, comY, loadTiltBiasDeg, momentDeg, inertiaFactor) {
+        _comOut.totalMass = totalMass;
+        _comOut.weightRatio = weightRatio;
+        _comOut.comX = comX;
+        _comOut.comY = comY;
+        _comOut.loadTiltBiasDeg = loadTiltBiasDeg;
+        _comOut.momentDeg = momentDeg;
+        _comOut.inertiaFactor = inertiaFactor;
+        return _comOut;
     }
 
     /**
@@ -455,14 +462,21 @@
             warning = 0.45;
         }
 
-        return {
-            balanceStability: balanceStability,
-            loadStability: loadStability,
-            balanceZone: zone,
-            instabilityWarning: warning,
-            unsafeTiltWarning: unsafeTiltWarning
-        };
+        _stabilityOut.balanceStability = balanceStability;
+        _stabilityOut.loadStability = loadStability;
+        _stabilityOut.balanceZone = zone;
+        _stabilityOut.instabilityWarning = warning;
+        _stabilityOut.unsafeTiltWarning = unsafeTiltWarning;
+        return _stabilityOut;
     }
+
+    const _stabilityOut = {
+        balanceStability: 100,
+        loadStability: 100,
+        balanceZone: 'safe',
+        instabilityWarning: 0,
+        unsafeTiltWarning: false
+    };
 
     Tidepool.Physics = {
         clamp,

@@ -38,6 +38,7 @@
                 { width: 32, height: 32, radius: 16, offsetX: 0, offsetY: 0 },
                 opts.bounds || {}
             );
+            this._hitbox = { x: 0, y: 0, width: 32, height: 32, radius: 16 };
         }
 
         setPosition(x, y) {
@@ -62,13 +63,12 @@
             const h = this.bounds.height * this.scale;
             const cx = this.x + this.bounds.offsetX * this.scale * this.facing;
             const cy = this.y + this.bounds.offsetY * this.scale;
-            return {
-                x: cx - w / 2,
-                y: cy - h / 2,
-                width: w,
-                height: h,
-                radius: this.bounds.radius * this.scale
-            };
+            this._hitbox.x = cx - w / 2;
+            this._hitbox.y = cy - h / 2;
+            this._hitbox.width = w;
+            this._hitbox.height = h;
+            this._hitbox.radius = this.bounds.radius * this.scale;
+            return this._hitbox;
         }
 
         /**
@@ -336,6 +336,8 @@
             this.instabilityWarning = 0;
             this.thermalExpansion = 0;
             this.thermalContraction = 0;
+            this._pivotPos = { x: 0, y: 0 };
+            this._deckPos = { x: 0, y: 0 };
         }
 
         /**
@@ -348,10 +350,9 @@
             const sin = Math.sin(this.rotation);
             const lx = this.pivotOffset.x * this.scale * this.facing;
             const ly = this.pivotOffset.y * this.scale;
-            return {
-                x: this.x + lx * cos - ly * sin,
-                y: this.y + lx * sin + ly * cos
-            };
+            this._pivotPos.x = this.x + lx * cos - ly * sin;
+            this._pivotPos.y = this.y + lx * sin + ly * cos;
+            return this._pivotPos;
         }
 
         /**
@@ -363,10 +364,9 @@
             const sin = Math.sin(this.rotation);
             const lx = this.cargoDeckOffset.x * this.scale * this.facing;
             const ly = this.cargoDeckOffset.y * this.scale;
-            return {
-                x: this.x + lx * cos - ly * sin,
-                y: this.y + lx * sin + ly * cos
-            };
+            this._deckPos.x = this.x + lx * cos - ly * sin;
+            this._deckPos.y = this.y + lx * sin + ly * cos;
+            return this._deckPos;
         }
 
         render(ctx) {

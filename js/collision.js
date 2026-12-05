@@ -12,6 +12,25 @@
     const Tidepool = (global.Tidepool = global.Tidepool || {});
     const { CONFIG } = Tidepool;
 
+    // Reusable buffers to eliminate per-frame collision GC allocations
+    const _mergedBoundsOut = { x: 0, y: 0, width: 0, height: 0 };
+    const _broadBoxes = [null, null, null];
+    const _contactsA = [];
+    const _contactsB = [];
+    let _useContactsA = true;
+    const _obsResultOut = {
+        hit: false,
+        isNewImpact: false,
+        type: 'none',
+        message: '',
+        sourceId: null,
+        pushX: 0,
+        pushY: 0,
+        hitX: 0,
+        hitY: 0,
+        activeContactIds: _contactsA
+    };
+
     /**
      * Tests axis-aligned bounding-box intersection between two rectangles.
      * @param {{ x: number, y: number, width: number, height: number }} a
@@ -159,15 +178,18 @@
         }
 
         if (!isFinite(minX)) {
-            return { x: 0, y: 0, width: 0, height: 0 };
+            _mergedBoundsOut.x = 0;
+            _mergedBoundsOut.y = 0;
+            _mergedBoundsOut.width = 0;
+            _mergedBoundsOut.height = 0;
+            return _mergedBoundsOut;
         }
 
-        return {
-            x: minX - pad,
-            y: minY - pad,
-            width: (maxX - minX) + pad * 2,
-            height: (maxY - minY) + pad * 2
-        };
+        _mergedBoundsOut.x = minX - pad;
+        _mergedBoundsOut.y = minY - pad;
+        _mergedBoundsOut.width = (maxX - minX) + pad * 2;
+        _mergedBoundsOut.height = (maxY - minY) + pad * 2;
+        return _mergedBoundsOut;
     }
 
     /**
@@ -243,26 +265,32 @@
         const rigBox = getSpriteBox(params.rigSprite);
         const cargoBox = getSpriteBox(params.cargoSprite);
         const obstacles = params.obstacles;
-        const prevContacts = Array.isArray(params.activeContactIds) ? params.activeContactIds : [];
+        const prevContacts = Array.isArray(params.activeContactIds) ? params.activeContactIds : _contactsB;
 
-        const result = {
-            hit: false,
-            isNewImpact: false,
-            type: 'none',
-            message: '',
-            sourceId: null,
-            pushX: 0,
-            pushY: 0,
-            hitX: 0,
-            hitY: 0,
-            activeContactIds: []
-        };
+        const nextContacts = _useContactsA ? _contactsA : _contactsB;
+        _useContactsA = !_useContactsA;
+        nextContacts.length = 0;
+
+        const result = _obsResultOut;
+        result.hit = false;
+        result.isNewImpact = false;
+        result.type = 'none';
+        result.message = '';
+        result.sourceId = null;
+        result.pushX = 0;
+        result.pushY = 0;
+        result.hitX = 0;
+        result.hitY = 0;
+        result.activeContactIds = nextContacts;
 
         if (!Array.isArray(obstacles) || obstacles.length === 0) {
             return result;
         }
 
-        const broadBox = getMergedBounds([playerBox, rigBox, cargoBox], 8);
+        _broadBoxes[0] = playerBox;
+        _broadBoxes[1] = rigBox;
+        _broadBoxes[2] = cargoBox;
+        const broadBox = getMergedBounds(_broadBoxes, 8);
 
         for (let i = 0; i < obstacles.length; i++) {
             const obs = obstacles[i];

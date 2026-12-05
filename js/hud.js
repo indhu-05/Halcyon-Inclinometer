@@ -28,7 +28,11 @@
         const targetRoute = State.pathProgress || 0;
         const targetTide = State.tide ? (State.tide.progress || 0) : 0;
 
-        if (hudAnim.levelId !== State.level || (targetScore === 0 && targetRoute === 0 && State.gameStatus === CONFIG.STATUS.READY)) {
+        if (
+            hudAnim.levelId !== State.level ||
+            State.elapsedTime < 0.08 ||
+            (targetScore === 0 && targetRoute === 0 && State.gameStatus === CONFIG.STATUS.READY)
+        ) {
             hudAnim.levelId = State.level;
             hudAnim.score = targetScore;
             hudAnim.balanceStability = targetBal;

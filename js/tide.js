@@ -11,6 +11,8 @@
     const { CONFIG, State, StateActions, Path } = Tidepool;
 
     const TWO_PI = Math.PI * 2;
+    const _combinedBlocked = [];
+    const _closureWrapperPool = [];
 
     function clamp(val, min, max) {
         return Math.max(min, Math.min(max, val));
@@ -276,29 +278,42 @@
         getBlockedSectionsForPlayer(levelData) {
             const base = (levelData && Array.isArray(levelData.blockedSections))
                 ? levelData.blockedSections
-                : [];
+                : null;
             const tide = State.tide;
-            if (!tide || !Array.isArray(tide.closures) || tide.closures.length === 0) {
-                return base;
+            _combinedBlocked.length = 0;
+
+            if (base) {
+                for (let i = 0; i < base.length; i++) {
+                    _combinedBlocked.push(base[i]);
+                }
             }
 
-            const combined = base.slice();
+            if (!tide || !Array.isArray(tide.closures) || tide.closures.length === 0) {
+                return _combinedBlocked;
+            }
+
+            let poolIdx = 0;
             for (let i = 0; i < tide.closures.length; i++) {
                 const c = tide.closures[i];
                 if (c.state === 'closed') {
-                    combined.push({
-                        id: c.id,
-                        dist: c.dist,
-                        halfSpan: c.halfSpan,
-                        blockedLane: c.blockedLane,
-                        label: c.label + ' (Flooded)',
-                        cx: c.cx,
-                        cy: c.cy,
-                        isTideClosure: true
-                    });
+                    let wrapper = _closureWrapperPool[poolIdx];
+                    if (!wrapper) {
+                        wrapper = { id: '', dist: 0, halfSpan: 0, blockedLane: 'bottom', label: '', cx: 0, cy: 0, isTideClosure: true };
+                        _closureWrapperPool[poolIdx] = wrapper;
+                    }
+                    wrapper.id = c.id;
+                    wrapper.dist = c.dist;
+                    wrapper.halfSpan = c.halfSpan;
+                    wrapper.blockedLane = c.blockedLane;
+                    wrapper.label = c.label + ' (Flooded)';
+                    wrapper.cx = c.cx;
+                    wrapper.cy = c.cy;
+                    wrapper.isTideClosure = true;
+                    _combinedBlocked.push(wrapper);
+                    poolIdx += 1;
                 }
             }
-            return combined;
+            return _combinedBlocked;
         },
 
         /**

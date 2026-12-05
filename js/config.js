@@ -10,7 +10,7 @@
 
     const CONFIG = Object.freeze({
         GAME_TITLE: 'Tidepool Eddy Inclinometer',
-        VERSION: '0.18.0-phase18',
+        VERSION: '0.19.0-phase19',
 
         STORAGE_KEY: 'tidepool_eddy_inclinometer_v1',
 
