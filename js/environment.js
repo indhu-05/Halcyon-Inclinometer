@@ -1004,26 +1004,36 @@
         }
         ctx.restore();
 
-        // 4. Swaying sea plants, Checkpoints & Collision Impact Ring
+        // 4. Rising moon-tide coastal water backdrop, Swaying sea plants, Checkpoints & Tide Route Overlays
+        if (Tidepool.Tide && typeof Tidepool.Tide.renderWaterBackdrop === 'function') {
+            Tidepool.Tide.renderWaterBackdrop(ctx, levelData, time);
+        }
         for (let i = 0; i < theme.plants.length; i++) {
             drawSeaPlant(ctx, theme.plants[i], theme.kelpTint, time);
         }
         drawCheckpoints(ctx, levelData.route, time);
+        if (Tidepool.Tide && typeof Tidepool.Tide.renderRouteTideOverlays === 'function') {
+            Tidepool.Tide.renderRouteTideOverlays(ctx, levelData, time);
+        }
         drawCollisionImpactEffect(ctx);
 
-        // 5. Calm eddy guide rings (clear visual preview for Phase 05 mechanics)
-        ctx.save();
-        for (let i = 0; i < levelData.eddies.length; i++) {
-            const eddy = levelData.eddies[i];
-            const pulse = 1 + Math.sin(time * 1.8 + i) * 0.035;
-            ctx.strokeStyle = 'rgba(154, 209, 222, 0.26)';
-            ctx.lineWidth = 1.6;
-            ctx.setLineDash([8, 8]);
-            ctx.beginPath();
-            ctx.arc(eddy.x, eddy.y, eddy.radius * pulse, time * eddy.spin, time * eddy.spin + Math.PI * 1.85);
-            ctx.stroke();
+        // 5. Animated tidepool water currents & swirling eddies (Phase 13)
+        if (Tidepool.Eddies && typeof Tidepool.Eddies.render === 'function') {
+            Tidepool.Eddies.render(ctx, time);
+        } else {
+            ctx.save();
+            for (let i = 0; i < levelData.eddies.length; i++) {
+                const eddy = levelData.eddies[i];
+                const pulse = 1 + Math.sin(time * 1.8 + i) * 0.035;
+                ctx.strokeStyle = 'rgba(154, 209, 222, 0.26)';
+                ctx.lineWidth = 1.6;
+                ctx.setLineDash([8, 8]);
+                ctx.beginPath();
+                ctx.arc(eddy.x, eddy.y, eddy.radius * pulse, time * eddy.spin, time * eddy.spin + Math.PI * 1.85);
+                ctx.stroke();
+            }
+            ctx.restore();
         }
-        ctx.restore();
 
         // 6. Destination beacon buoy
         if (levelData.goalZone) {

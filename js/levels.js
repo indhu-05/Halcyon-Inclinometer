@@ -83,6 +83,16 @@
                 { frac: 0.34, laneOffset: -18, radius: 52, spin: 1, strength: 0.34, pattern: 'stationary', danger: false },
                 { frac: 0.72, laneOffset: 18, radius: 50, spin: -1, strength: 0.38, pattern: 'pulsing', driftSpeed: 0.65, danger: false }
             ],
+            tideConfig: {
+                moonPhaseName: 'Waxing Crescent',
+                moonIllumination: 0.28,
+                tidalPullLabel: 'Gentle Neap',
+                maxFloodRisePx: 145,
+                closures: [
+                    { frac: 0.28, halfSpan: 34, blockedLane: 'bottom', safeLane: 'top', triggerProgress: 0.42, warningLead: 0.16, label: 'Low Tide Flat' },
+                    { frac: 0.72, halfSpan: 32, blockedLane: 'full', safeLane: null, triggerProgress: 0.88, warningLead: 0.16, label: 'Tidal Creek' }
+                ]
+            },
             thermalZones: []
         },
         {
@@ -157,6 +167,16 @@
                 { frac: 0.28, laneOffset: 16, radius: 52, spin: 1, strength: 0.45, pattern: 'stationary', danger: false },
                 { frac: 0.66, laneOffset: -18, radius: 50, spin: -1, strength: 0.52, pattern: 'oscillating', driftAxis: 'y', driftAmp: 18, driftSpeed: 0.8, danger: false }
             ],
+            tideConfig: {
+                moonPhaseName: 'First Quarter',
+                moonIllumination: 0.50,
+                tidalPullLabel: 'Rising Neap',
+                maxFloodRisePx: 160,
+                closures: [
+                    { frac: 0.22, halfSpan: 34, blockedLane: 'bottom', safeLane: 'top', triggerProgress: 0.38, warningLead: 0.16, label: 'Shallows Wash' },
+                    { frac: 0.56, halfSpan: 32, blockedLane: 'full', safeLane: null, triggerProgress: 0.84, warningLead: 0.16, label: 'Shelf Ford' }
+                ]
+            },
             thermalZones: []
         },
         {
@@ -233,6 +253,17 @@
                 { frac: 0.50, laneOffset: -18, radius: 54, spin: -1, strength: 0.62, pattern: 'oscillating', driftAxis: 'y', driftAmp: 22, driftSpeed: 0.9, danger: false },
                 { frac: 0.74, laneOffset: -24, radius: 46, spin: 1, strength: 0.70, pattern: 'pulsing', driftSpeed: 1.0, danger: true }
             ],
+            tideConfig: {
+                moonPhaseName: 'Waxing Gibbous',
+                moonIllumination: 0.72,
+                tidalPullLabel: 'Moderate Tide',
+                maxFloodRisePx: 175,
+                closures: [
+                    { frac: 0.25, halfSpan: 34, blockedLane: 'bottom', safeLane: 'top', triggerProgress: 0.36, warningLead: 0.16, label: 'Kelp Basin' },
+                    { frac: 0.54, halfSpan: 34, blockedLane: 'top', safeLane: 'bottom', triggerProgress: 0.62, warningLead: 0.16, label: 'Swell Channel' },
+                    { frac: 0.82, halfSpan: 30, blockedLane: 'full', safeLane: null, triggerProgress: 0.86, warningLead: 0.16, label: 'Lower Causeway' }
+                ]
+            },
             thermalZones: []
         },
         {
@@ -309,6 +340,17 @@
                 { frac: 0.46, laneOffset: 24, radius: 48, spin: 1, strength: 0.76, pattern: 'orbiting', driftAmp: 18, driftSpeed: 0.85, danger: true },
                 { frac: 0.78, laneOffset: -16, radius: 52, spin: -1, strength: 0.66, pattern: 'pulsing', driftSpeed: 1.1, danger: false }
             ],
+            tideConfig: {
+                moonPhaseName: 'Full Harvest Moon',
+                moonIllumination: 0.96,
+                tidalPullLabel: 'Strong Spring',
+                maxFloodRisePx: 190,
+                closures: [
+                    { frac: 0.24, halfSpan: 34, blockedLane: 'bottom', safeLane: 'top', triggerProgress: 0.34, warningLead: 0.16, label: 'Terrace Apron' },
+                    { frac: 0.53, halfSpan: 32, blockedLane: 'bottom', safeLane: 'top', triggerProgress: 0.60, warningLead: 0.16, label: 'Steam Trench' },
+                    { frac: 0.81, halfSpan: 30, blockedLane: 'full', safeLane: null, triggerProgress: 0.85, warningLead: 0.16, label: 'Tidal Sluice' }
+                ]
+            },
             thermalZones: [
                 { x: 580, y: 610, width: 120, height: 50, deltaTemp: 6.5 }
             ]
@@ -387,6 +429,17 @@
                 { frac: 0.60, laneOffset: 22, radius: 50, spin: 1, strength: 0.74, pattern: 'orbiting', driftAmp: 20, driftSpeed: 0.9, danger: false },
                 { frac: 0.84, laneOffset: 24, radius: 48, spin: -1, strength: 0.88, pattern: 'stationary', danger: true }
             ],
+            tideConfig: {
+                moonPhaseName: 'Waning Gibbous',
+                moonIllumination: 0.80,
+                tidalPullLabel: 'Surge Tide',
+                maxFloodRisePx: 195,
+                closures: [
+                    { frac: 0.26, halfSpan: 34, blockedLane: 'bottom', safeLane: 'top', triggerProgress: 0.35, warningLead: 0.16, label: 'Gorge Floor' },
+                    { frac: 0.55, halfSpan: 34, blockedLane: 'top', safeLane: 'bottom', triggerProgress: 0.62, warningLead: 0.16, label: 'Eddy Shelf' },
+                    { frac: 0.83, halfSpan: 30, blockedLane: 'full', safeLane: null, triggerProgress: 0.84, warningLead: 0.16, label: 'Cove Threshold' }
+                ]
+            },
             thermalZones: [
                 { x: 450, y: 615, width: 110, height: 45, deltaTemp: -4.0 }
             ]
@@ -468,6 +521,17 @@
                 { frac: 0.68, laneOffset: -24, radius: 48, spin: 1, strength: 0.96, pattern: 'oscillating', driftAxis: 'y', driftAmp: 22, driftSpeed: 1.15, danger: true },
                 { frac: 0.86, laneOffset: 16, radius: 50, spin: -1, strength: 0.84, pattern: 'orbiting', driftAmp: 16, driftSpeed: 1.0, danger: false }
             ],
+            tideConfig: {
+                moonPhaseName: 'Last Quarter',
+                moonIllumination: 0.52,
+                tidalPullLabel: 'Deep Surge',
+                maxFloodRisePx: 210,
+                closures: [
+                    { frac: 0.20, halfSpan: 34, blockedLane: 'bottom', safeLane: 'top', triggerProgress: 0.30, warningLead: 0.16, label: 'Sunken Flats' },
+                    { frac: 0.44, halfSpan: 34, blockedLane: 'top', safeLane: 'bottom', triggerProgress: 0.55, warningLead: 0.16, label: 'Trench Weir' },
+                    { frac: 0.68, halfSpan: 30, blockedLane: 'full', safeLane: null, triggerProgress: 0.80, warningLead: 0.16, label: 'Twilight Ford' }
+                ]
+            },
             thermalZones: [
                 { x: 620, y: 615, width: 130, height: 45, deltaTemp: -5.5 }
             ]
@@ -554,6 +618,18 @@
                 { frac: 0.74, laneOffset: -20, radius: 50, spin: 1, strength: 0.94, pattern: 'orbiting', driftAmp: 20, driftSpeed: 1.2, danger: false },
                 { frac: 0.90, laneOffset: -24, radius: 46, spin: -1, strength: 1.12, pattern: 'oscillating', driftAxis: 'y', driftAmp: 20, driftSpeed: 1.25, danger: true }
             ],
+            tideConfig: {
+                moonPhaseName: 'King New Moon',
+                moonIllumination: 0.12,
+                tidalPullLabel: 'King Perigee',
+                maxFloodRisePx: 225,
+                closures: [
+                    { frac: 0.20, halfSpan: 34, blockedLane: 'bottom', safeLane: 'top', triggerProgress: 0.28, warningLead: 0.16, label: 'Reef Basin' },
+                    { frac: 0.44, halfSpan: 34, blockedLane: 'top', safeLane: 'bottom', triggerProgress: 0.52, warningLead: 0.16, label: 'Maelstrom Weir' },
+                    { frac: 0.68, halfSpan: 30, blockedLane: 'full', safeLane: null, triggerProgress: 0.78, warningLead: 0.16, label: 'Abyssal Walk' },
+                    { frac: 0.88, halfSpan: 28, blockedLane: 'full', safeLane: null, triggerProgress: 0.90, warningLead: 0.14, label: 'Beacon Spit' }
+                ]
+            },
             thermalZones: [
                 { x: 380, y: 615, width: 120, height: 45, deltaTemp: 7.5 },
                 { x: 780, y: 615, width: 120, height: 45, deltaTemp: -6.0 }
@@ -697,6 +773,10 @@
         State.unsafeTiltWarning = false;
         StateActions.setCargoLoad(levelData.cargoType || 'tide_vial');
         StateActions.syncPlayerPosition(levelData.spawn.x, levelData.spawn.y);
+
+        if (Tidepool.Tide && typeof Tidepool.Tide.resetForLevel === 'function') {
+            Tidepool.Tide.resetForLevel(levelData);
+        }
 
         if (Tidepool.Eddies && typeof Tidepool.Eddies.resetForLevel === 'function') {
             Tidepool.Eddies.resetForLevel(levelData);

@@ -286,9 +286,13 @@
             (comInfo ? comInfo.inertiaFactor : 1) *
             (1 + (state.expansionLevel || 0) * 0.1 - (state.contractionLevel || 0) * 0.08);
 
-        // Subtle pendulum shift induced by asymmetric/heavy cargo imbalance
+        // Subtle pendulum shift induced by asymmetric/heavy cargo imbalance & tidepool eddy currents
         const cargoImbalanceTorque = comInfo
             ? (comInfo.comX * 0.32 + (state.balance * DEG_TO_RAD) * comInfo.comY * comInfo.weightRatio * 0.4)
+            : 0;
+        const eddyRef = state.eddies;
+        const eddyPendulumTorque = eddyRef && eddyRef.currentIntensity > 0.01
+            ? (eddyRef.spinTorque * 0.48 + eddyRef.flowX * 0.26) * (eddyRef.inDangerZone ? 1.3 : 1)
             : 0;
 
         let theta = state.plumbBobAngle * DEG_TO_RAD;
@@ -304,7 +308,7 @@
             const terrainKick = rigTiltDeltaDeg * DEG_TO_RAD * P.PENDULUM_SLOPE_GAIN;
             const dampingTorque = -damping * omega;
 
-            alpha = (gravityTorque + inertialKick + terrainKick + cargoImbalanceTorque + dampingTorque) / inertiaFactor;
+            alpha = (gravityTorque + inertialKick + terrainKick + cargoImbalanceTorque + eddyPendulumTorque + dampingTorque) / inertiaFactor;
             omega += alpha * subDt;
             theta += omega * subDt;
 
@@ -333,7 +337,7 @@
      * @param {Object} [comInfo]
      * @returns {{ targetRigTiltDeg: number, effectivePendulumAccel: number }}
      */
-    function computePathTiltAndForces(pathSample, pathSpeed, pathAccel, levelData, time, comInfo, thermalInput) {
+    function computePathTiltAndForces(pathSample, pathSpeed, pathAccel, levelData, time, comInfo, thermalInput, eddyInput) {
         const maxTilt = CONFIG.PHYSICS.MAX_TILT_DEG;
         const difficulty = levelData && typeof levelData.difficulty === 'number' ? levelData.difficulty : 1;
         const speedRatio = clamp(Math.abs(pathSpeed) / CONFIG.PHYSICS.MAX_SPEED, 0, 1);
@@ -370,14 +374,25 @@
         const velocityLean = clamp((pathSpeed * (pathSample ? pathSample.tangentX : 1)) / CONFIG.PHYSICS.MAX_SPEED, -1, 1) * 7.2;
         const gentleSwell = Math.sin(time * 1.8) * 1.1;
 
+        // 5. Tidepool eddy hydrodynamic torque and lateral current surge
+        const edCfg = CONFIG.EDDIES || {};
+        const eddyTiltGain = edCfg.RIG_TILT_GAIN || 11.5;
+        const dangerMult = eddyInput && eddyInput.inDangerZone ? (edCfg.DANGER_TILT_MULT || 1.45) : 1;
+        const eddyTilt = eddyInput && eddyInput.currentIntensity > 0.01
+            ? (eddyInput.spinTorque * 0.72 + eddyInput.flowX * 0.45) * eddyTiltGain * dangerMult
+            : 0;
+        const eddyAccelKick = eddyInput && eddyInput.currentIntensity > 0.01
+            ? (eddyInput.flowX * 85 + eddyInput.spinTorque * 55) * dangerMult
+            : 0;
+
         const targetRigTiltDeg = clamp(
-            (slopeDeg + turnLeanDeg + bumpTilt + velocityLean) * weightAmplify + loadBias + loadMoment + gentleSwell,
+            (slopeDeg + turnLeanDeg + bumpTilt + velocityLean) * weightAmplify + loadBias + loadMoment + gentleSwell + eddyTilt,
             -maxTilt,
             maxTilt
         );
 
         const tangentAccelX = pathAccel * (pathSample ? pathSample.tangentX : 1);
-        const effectivePendulumAccel = tangentAccelX + turnCentrifugalAccel + bumpAccelKick;
+        const effectivePendulumAccel = tangentAccelX + turnCentrifugalAccel + bumpAccelKick + eddyAccelKick;
 
         return {
             targetRigTiltDeg: targetRigTiltDeg,

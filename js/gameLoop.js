@@ -6,7 +6,7 @@
     'use strict';
 
     const Tidepool = (global.Tidepool = global.Tidepool || {});
-    const { CONFIG, State, StateActions, Levels, Temperature, Player, Input, Renderer } = Tidepool;
+    const { CONFIG, State, StateActions, Levels, Temperature, Eddies, Tide, Player, Input, Renderer } = Tidepool;
 
     let canvasRef = null;
     let ctxRef = null;
@@ -41,8 +41,15 @@
             Temperature.update(dt, levelData);
         }
 
-        // Phase 03 hook: tideTimer countdown, eddy forces, and win/loss rules.
+        if (Eddies && typeof Eddies.update === 'function') {
+            Eddies.update(dt, levelData, State.playerPosition);
+        }
+
         Player.update(dt, inputAxis, levelData);
+
+        if (Tide && typeof Tide.update === 'function') {
+            Tide.update(dt, levelData);
+        }
     }
 
     /**

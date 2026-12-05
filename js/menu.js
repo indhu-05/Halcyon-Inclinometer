@@ -251,6 +251,11 @@
         }
 
         if (pauseBtnEl) {
+            const isTerminal =
+                State.gameStatus === CONFIG.STATUS.GAME_OVER ||
+                State.gameStatus === CONFIG.STATUS.LEVEL_COMPLETE ||
+                State.gameStatus === CONFIG.STATUS.VICTORY;
+            pauseBtnEl.style.display = isTerminal ? 'none' : '';
             pauseBtnEl.textContent = isPaused ? 'Resume' : 'Pause';
         }
     }
@@ -374,6 +379,17 @@
                         StateActions.setGameStatus(CONFIG.STATUS.PLAYING);
                     }
                     syncOverlayWithStatus();
+                });
+            }
+
+            const restartBtnEl = global.document.getElementById('btn-hud-restart');
+            if (restartBtnEl) {
+                restartBtnEl.addEventListener('click', function () {
+                    if (Audio) {
+                        Audio.unlockFromGesture();
+                        Audio.playClick();
+                    }
+                    launchLevel(State.level || 1);
                 });
             }
 

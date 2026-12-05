@@ -253,7 +253,29 @@
                 );
                 this.pathSpeed = pathVel.vx;
 
-                let nextDistance = Physics.clamp(this.pathDistance + this.pathSpeed * dt, 0, route.totalLength);
+                // Apply controlled tidepool eddy current push along route and cross-corridor drift
+                const ed = State.eddies;
+                const edCfg = CONFIG.EDDIES || {};
+                const curSample = Path.sampleAtDistance(route, this.pathDistance);
+                let eddyPathPush = 0;
+                let eddyLateralDrift = 0;
+                if (ed && ed.currentIntensity > 0.01) {
+                    const dangerPushMult = ed.inDangerZone ? 1.25 : 1;
+                    eddyPathPush =
+                        (ed.flowX * curSample.tangentX + ed.flowY * curSample.tangentY) *
+                        (edCfg.PLAYER_PUSH_SCALE || 88) *
+                        dangerPushMult;
+                    eddyLateralDrift =
+                        (ed.flowX * curSample.normalX + ed.flowY * curSample.normalY) *
+                        (edCfg.LATERAL_DRIFT_SCALE || 18) *
+                        dangerPushMult;
+                }
+
+                let nextDistance = Physics.clamp(
+                    this.pathDistance + (this.pathSpeed + eddyPathPush) * dt,
+                    0,
+                    route.totalLength
+                );
                 if (nextDistance <= 0 && this.pathSpeed < 0) this.pathSpeed = 0;
                 if (nextDistance >= route.totalLength && this.pathSpeed > 0) this.pathSpeed = 0;
 
@@ -262,7 +284,7 @@
                 const verticalSign = preSample.normalY >= 0 ? 1 : -1;
 
                 if (Math.abs(inputAxis.y) > 0.05) {
-                    const rawLateral = this.lateralOffset + inputAxis.y * verticalSign * 58 * dt;
+                    const rawLateral = this.lateralOffset + (inputAxis.y * verticalSign * 58 + eddyLateralDrift) * dt;
                     const boundaryCheck = Collision.checkPathBoundary(rawLateral, MAX_LATERAL_OFFSET);
                     this.lateralOffset = boundaryCheck.clampedOffset;
 
@@ -277,16 +299,26 @@
                         State.plumbBobAngularVelocity += boundaryCheck.side * 16;
                     }
                 } else {
-                    // Gentle centering inside the path corridor when no vertical input
-                    this.lateralOffset = Physics.lerp(this.lateralOffset, 0, Physics.clamp(dt * 1.6, 0, 1));
+                    // Gentle centering inside the path corridor when no vertical input (plus current drift)
+                    const centered = Physics.lerp(this.lateralOffset, 0, Physics.clamp(dt * 1.6, 0, 1));
+                    this.lateralOffset = Physics.clamp(
+                        centered + eddyLateralDrift * dt,
+                        -MAX_LATERAL_OFFSET,
+                        MAX_LATERAL_OFFSET
+                    );
                 }
 
-                // Prevent player from crossing blocked path sections
+                // Prevent player from crossing blocked path sections (static rockslides + rising-tide closures)
+                const activeBlockedSections =
+                    Tidepool.Tide && typeof Tidepool.Tide.getBlockedSectionsForPlayer === 'function'
+                        ? Tidepool.Tide.getBlockedSectionsForPlayer(levelData)
+                        : levelData.blockedSections;
+
                 const blockCheck = Collision.checkBlockedPathSections(
                     prevDistance,
                     nextDistance,
                     this.lateralOffset,
-                    levelData.blockedSections
+                    activeBlockedSections
                 );
 
                 if (blockCheck.blocked) {
@@ -304,7 +336,8 @@
                     if (col.boundaryCooldown <= 0 && blockCheck.section) {
                         col.totalCount += 1;
                         col.lastType = 'blocked_section';
-                        col.lastMessage = (blockCheck.section.label || 'PATH BLOCKED').toUpperCase() + ' \u2014 STEER AROUND';
+                        const steerHint = blockCheck.section.blockedLane === 'full' ? ' \u2014 ROUTE SEALED' : ' \u2014 USE SAFE LANE';
+                        col.lastMessage = (blockCheck.section.label || 'PATH BLOCKED').toUpperCase() + steerHint;
                         col.lastHitX = blockCheck.section.cx;
                         col.lastHitY = blockCheck.section.cy;
                         col.boundaryCooldown = 0.7;
@@ -399,8 +432,38 @@
                     if (this.pathDistance >= cp.dist && State.reachedCheckpointIds.indexOf(cp.id) === -1) {
                         State.reachedCheckpointIds.push(cp.id);
                         State.checkpointsReached = State.reachedCheckpointIds.length;
+                        State.score += 50;
                         if (Tidepool.Audio && typeof Tidepool.Audio.playCheckpoint === 'function') {
                             Tidepool.Audio.playCheckpoint();
+                        }
+                    }
+                }
+
+                // Check destination beacon goal reached before moon-tide route closure
+                if (levelData.goalZone) {
+                    const g = levelData.goalZone;
+                    const distToGoal = Math.hypot(this.x - g.x, this.y - g.y);
+                    if (this.pathDistance >= route.totalLength - 18 || distToGoal <= g.radius + 8) {
+                        if (State.tide) {
+                            State.tide.objectiveReached = true;
+                        }
+                        State.score += Math.round(150 + (State.tideTimer || 0) * 10 + (State.loadStability || 0) * 3);
+                        StateActions.completeLevel(levelData.id);
+                        const totalLvls = Tidepool.Levels && typeof Tidepool.Levels.getTotalLevels === 'function'
+                            ? Tidepool.Levels.getTotalLevels()
+                            : CONFIG.TOTAL_LEVELS;
+                        const nextStatus = levelData.id >= totalLvls
+                            ? CONFIG.STATUS.VICTORY
+                            : CONFIG.STATUS.LEVEL_COMPLETE;
+                        StateActions.setGameStatus(nextStatus);
+                        if (Tidepool.Input && typeof Tidepool.Input.clearInputs === 'function') {
+                            Tidepool.Input.clearInputs();
+                        }
+                        if (Tidepool.Menu && typeof Tidepool.Menu.syncOverlayWithStatus === 'function') {
+                            Tidepool.Menu.syncOverlayWithStatus();
+                        }
+                        if (Tidepool.Audio && typeof Tidepool.Audio.playTransition === 'function') {
+                            Tidepool.Audio.playTransition();
                         }
                     }
                 }
@@ -428,7 +491,8 @@
                     {
                         expansionLevel: State.expansionLevel || 0,
                         contractionLevel: State.contractionLevel || 0
-                    }
+                    },
+                    State.eddies
                 );
 
                 const isCounterSteering =
@@ -465,15 +529,18 @@
                     }
                 );
 
-                // Apply collision shock & gentle warm-phase thermal stability modifiers
+                // Apply collision shock, thermal stability modifiers, and water eddy disturbances
                 const thermalLoadShift = State.thermalStabilityOffset || 0;
+                const eddyDisturbance = ed
+                    ? ed.stabilityPenalty * 14 + (ed.inDangerZone ? 9 : 0)
+                    : 0;
                 const adjBalanceStability = Physics.clamp(
-                    stabilityInfo.balanceStability - State.loadShockPenalty * 0.65 - thermalLoadShift * 0.45,
+                    stabilityInfo.balanceStability - State.loadShockPenalty * 0.65 - thermalLoadShift * 0.45 - eddyDisturbance * 0.55,
                     0,
                     100
                 );
                 const adjLoadStability = Physics.clamp(
-                    stabilityInfo.loadStability - State.loadShockPenalty - thermalLoadShift,
+                    stabilityInfo.loadStability - State.loadShockPenalty - thermalLoadShift - eddyDisturbance,
                     0,
                     100
                 );
@@ -500,7 +567,7 @@
                     Physics.clamp(dt * 8, 0, 1)
                 );
 
-                if (State.unsafeTiltWarning && !wasUnsafe && warningCooldown <= 0) {
+                if ((State.unsafeTiltWarning || (ed && ed.inDangerZone)) && !wasUnsafe && warningCooldown <= 0) {
                     warningCooldown = 2.4;
                     if (Tidepool.Audio && typeof Tidepool.Audio.playWarning === 'function') {
                         Tidepool.Audio.playWarning();

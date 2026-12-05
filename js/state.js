@@ -174,6 +174,25 @@
                 dangerMessage: ''
             },
             tideTimer: CONFIG.ENVIRONMENT.DEFAULT_TIDE_TIMER,
+            tide: {
+                duration: CONFIG.ENVIRONMENT.DEFAULT_TIDE_TIMER,
+                remaining: CONFIG.ENVIRONMENT.DEFAULT_TIDE_TIMER,
+                progress: 0,
+                levelPct: 0,
+                waterSurfaceY: CONFIG.TIDE ? CONFIG.TIDE.BASE_WATER_Y : 646,
+                moonPhaseName: 'Waxing Crescent',
+                moonIllumination: 0.28,
+                tidalPullLabel: 'Gentle Neap',
+                closures: [],
+                warningActive: false,
+                urgentWarning: false,
+                hasBlockedAhead: false,
+                trappedTimer: 0,
+                nextClosureSec: null,
+                warningMessage: '',
+                failureReason: '',
+                objectiveReached: false
+            },
             gameStatus: CONFIG.STATUS.MENU,
 
             // Persistent audio & level progression state
@@ -280,6 +299,7 @@
             dangerMessage: ''
         };
         GameState.tideTimer = fresh.tideTimer;
+        GameState.tide = Object.assign({}, fresh.tide, { closures: [] });
         GameState.gameStatus = targetStatus || CONFIG.STATUS.READY;
         GameState.transition.previousStatus = GameState.gameStatus;
         if (GameState.gameStatus === CONFIG.STATUS.MENU) {

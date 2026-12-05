@@ -59,6 +59,12 @@
             clearInputs();
             StateActions.setGameStatus(CONFIG.STATUS.PAUSED);
             syncMenuUI();
+        } else if (State.gameStatus === CONFIG.STATUS.GAME_OVER) {
+            restartCurrentLevel();
+        } else if (State.gameStatus === CONFIG.STATUS.LEVEL_COMPLETE && Tidepool.Menu) {
+            Tidepool.Menu.launchLevel((State.level || 1) + 1);
+        } else if (State.gameStatus === CONFIG.STATUS.VICTORY) {
+            restartCurrentLevel();
         }
     }
 
@@ -74,6 +80,24 @@
         }
         StateActions.setGameStatus(CONFIG.STATUS.READY);
         syncMenuUI();
+    }
+
+    /**
+     * Restarts the current level immediately into active PLAYING state (used after failure/retry).
+     */
+    function restartCurrentLevel() {
+        clearInputs();
+        const currentLevel = State.level || 1;
+        if (Tidepool.Menu && typeof Tidepool.Menu.launchLevel === 'function') {
+            Tidepool.Menu.launchLevel(currentLevel);
+        } else {
+            StateActions.resetGameState(CONFIG.STATUS.PLAYING);
+            if (Tidepool.Levels && typeof Tidepool.Levels.loadLevel === 'function') {
+                Tidepool.Levels.loadLevel(currentLevel);
+            }
+            StateActions.setGameStatus(CONFIG.STATUS.PLAYING);
+            syncMenuUI();
+        }
     }
 
     function onKeyDown(event) {
@@ -140,6 +164,21 @@
         if (State.gameStatus === CONFIG.STATUS.READY || State.gameStatus === CONFIG.STATUS.PAUSED) {
             StateActions.setGameStatus(CONFIG.STATUS.PLAYING);
             syncMenuUI();
+            return;
+        }
+
+        if (State.gameStatus === CONFIG.STATUS.GAME_OVER) {
+            restartCurrentLevel();
+            return;
+        }
+
+        if (State.gameStatus === CONFIG.STATUS.LEVEL_COMPLETE && Tidepool.Menu) {
+            Tidepool.Menu.launchLevel((State.level || 1) + 1);
+            return;
+        }
+
+        if (State.gameStatus === CONFIG.STATUS.VICTORY) {
+            restartCurrentLevel();
             return;
         }
 
@@ -301,6 +340,8 @@
         getMovementVector,
         setTouchDirection,
         clearInputs,
+        handleReset,
+        restartCurrentLevel,
         isKeyDown
     };
 })(window);

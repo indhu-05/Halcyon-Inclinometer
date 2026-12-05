@@ -335,6 +335,114 @@
     }
 
     /**
+     * Renders the moon-phase disc indicator, moon-tide countdown timer,
+     * and vertical rising tide-level meter in ocean-blue coastal styling.
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {number} x
+     * @param {number} y
+     * @param {number} w
+     * @param {number} h
+     */
+    function renderMoonTidePanel(ctx, x, y, w, h) {
+        const { PALETTE } = CONFIG;
+        const tide = State.tide || {};
+        const remaining = typeof State.tideTimer === 'number' ? State.tideTimer : 0;
+        const progress = Math.max(0, Math.min(1, tide.progress || 0));
+        const levelPct = Math.round(progress * 100);
+        const illum = Math.max(0.05, Math.min(1, typeof tide.moonIllumination === 'number' ? tide.moonIllumination : 0.4));
+        const urgent = Boolean(tide.urgentWarning) || remaining <= ((CONFIG.TIDE && CONFIG.TIDE.CRITICAL_TIMER_SEC) || 8);
+        const caution = !urgent && (Boolean(tide.warningActive) || remaining <= ((CONFIG.TIDE && CONFIG.TIDE.URGENT_TIMER_SEC) || 18));
+
+        const border = urgent
+            ? 'rgba(125, 211, 252, 0.92)'
+            : caution
+                ? 'rgba(56, 189, 248, 0.78)'
+                : PALETTE.HUD_BORDER;
+
+        drawPanel(ctx, x, y, w, h, border, (urgent || caution) ? 1.8 : 1.5);
+
+        // 1. Moon-phase icon (clipped lit moon disc)
+        const mx = x + 21;
+        const my = y + h / 2;
+        const mr = 12;
+
+        ctx.save();
+        ctx.fillStyle = '#102c3d';
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(mx, my, mr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Clip interior to shade lunar illumination phase accurately
+        ctx.beginPath();
+        ctx.arc(mx, my, mr - 1, 0, Math.PI * 2);
+        ctx.clip();
+
+        ctx.fillStyle = '#f6efd8';
+        ctx.beginPath();
+        ctx.arc(mx, my, mr - 0.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Shadow mask offset based on illumination fraction (1 = full, 0 = new)
+        const shadowOffsetX = (illum - 0.5) * 2 * (mr * 1.9);
+        ctx.fillStyle = '#133447';
+        ctx.beginPath();
+        ctx.arc(mx - shadowOffsetX, my, mr * 1.05, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 2. Moon-Tide Label, Countdown & Moon Phase Name
+        const textLeft = x + 40;
+        const meterW = 10;
+        const meterX = x + w - meterW - 10;
+        const meterY = y + 8;
+        const meterH = h - 16;
+
+        ctx.fillStyle = (urgent || caution) ? '#7dd3fc' : PALETTE.TEXT_MUTED;
+        ctx.font = '700 9.5px "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('MOON TIDE', textLeft, y + 17);
+
+        const pulseAlpha = urgent ? (0.68 + 0.32 * Math.sin(State.elapsedTime * 10)) : 1;
+        ctx.save();
+        ctx.globalAlpha *= pulseAlpha;
+        ctx.fillStyle = urgent ? '#fb923c' : (caution ? '#7dd3fc' : PALETTE.BRASS);
+        ctx.font = '700 17px "Segoe UI", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(formatTideTime(remaining), meterX - 8, y + 23);
+        ctx.restore();
+
+        ctx.fillStyle = '#bae6fd';
+        ctx.font = '600 10px "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText((tide.moonPhaseName || 'Crescent') + ' \u00B7 ' + levelPct + '%', textLeft, y + 40, (meterX - 8) - textLeft);
+
+        // 3. Visual Rising Tide-Level Meter (vertical coastal water gauge)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        traceRoundedRect(ctx, meterX, meterY, meterW, meterH, 4);
+        ctx.fill();
+
+        if (progress > 0.01) {
+            const fillH = Math.max(4, meterH * progress);
+            const fillY = meterY + meterH - fillH;
+            ctx.fillStyle = urgent ? '#38bdf8' : '#0ea5e9';
+            traceRoundedRect(ctx, meterX, fillY, meterW, fillH, 4);
+            ctx.fill();
+
+            // Tiny seafoam water crest line inside meter
+            ctx.fillStyle = '#e0f2fe';
+            ctx.fillRect(meterX + 1, fillY, meterW - 2, 2);
+        }
+
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.5)';
+        ctx.lineWidth = 1;
+        traceRoundedRect(ctx, meterX, meterY, meterW, meterH, 4);
+        ctx.stroke();
+    }
+
+    /**
      * Renders a sleek bottom-center route distance and checkpoint progress pill.
      * @param {CanvasRenderingContext2D} ctx
      */
@@ -342,9 +450,12 @@
         const { LOGICAL_WIDTH: W, LOGICAL_HEIGHT: H } = CONFIG.CANVAS;
         const { PALETTE } = CONFIG;
 
-        const pillW = 380;
+        const pillW = 360;
+        const currentW = 150;
+        const gap = 10;
+        const totalW = pillW + gap + currentW;
         const pillH = 38;
-        const pillX = (W - pillW) / 2;
+        const pillX = (W - totalW) / 2;
         const pillY = H - pillH - 14;
 
         drawPanel(ctx, pillX, pillY, pillW, pillH);
@@ -356,16 +467,16 @@
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 11px "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('DIST', pillX + 14, pillY + 23);
+        ctx.fillText('DIST', pillX + 12, pillY + 23);
 
         ctx.fillStyle = PALETTE.TEXT_LIGHT;
         ctx.font = '700 12px "Segoe UI", sans-serif';
-        ctx.fillText(distM + ' / ' + totalM + ' m', pillX + 48, pillY + 23);
+        ctx.fillText(distM + ' / ' + totalM + ' m', pillX + 44, pillY + 23);
 
         // Route progress track
-        const barX = pillX + 136;
+        const barX = pillX + 130;
         const barY = pillY + 15;
-        const barW = 110;
+        const barW = 98;
         const barH = 8;
 
         ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
@@ -386,9 +497,9 @@
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 11px "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('CP ' + reached + '/' + totalCp, pillX + 258, pillY + 23);
+        ctx.fillText('CP ' + reached + '/' + totalCp, pillX + 240, pillY + 23);
 
-        const dotStartX = pillX + 312;
+        const dotStartX = pillX + 292;
         for (let i = 0; i < totalCp; i++) {
             const isReached = i < reached;
             const dx = dotStartX + i * 15;
@@ -401,6 +512,93 @@
             ctx.fill();
             ctx.stroke();
         }
+
+        // Compact Tidepool Current Direction & Strength indicator beside route progress
+        renderCurrentPill(ctx, pillX + pillW + gap, pillY, currentW, pillH);
+    }
+
+    /**
+     * Renders the current direction vector needle and eddy strength pill.
+     */
+    function renderCurrentPill(ctx, x, y, w, h) {
+        const { PALETTE } = CONFIG;
+        const ed = State.eddies || {};
+        const intensity = Math.max(0, Math.min(1, (ed.currentIntensity || 0) / 1.15));
+        const inDanger = Boolean(ed.inDangerZone);
+        const inEddy = Boolean(ed.inEddy);
+
+        drawPanel(ctx, x, y, w, h);
+
+        if (inDanger) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(249, 115, 22, 0.85)';
+            ctx.lineWidth = 1.6;
+            traceRoundedRect(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 10);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // Direction compass dial
+        const cx = x + 20;
+        const cy = y + h / 2;
+        const dialR = 11;
+
+        ctx.save();
+        ctx.fillStyle = inDanger ? 'rgba(234, 88, 12, 0.25)' : 'rgba(56, 189, 248, 0.14)';
+        ctx.strokeStyle = inDanger ? '#fb923c' : (inEddy ? '#67e8f9' : 'rgba(154, 209, 222, 0.45)');
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, dialR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        if (intensity > 0.04) {
+            const rad = ((ed.flowAngleDeg || 0) * Math.PI) / 180;
+            const tipX = cx + Math.cos(rad) * 7.5;
+            const tipY = cy + Math.sin(rad) * 7.5;
+            const tailX = cx - Math.cos(rad) * 5;
+            const tailY = cy - Math.sin(rad) * 5;
+
+            ctx.strokeStyle = inDanger ? '#fdba74' : '#67e8f9';
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(tailX, tailY);
+            ctx.lineTo(tipX, tipY);
+            ctx.stroke();
+
+            ctx.fillStyle = inDanger ? '#fb923c' : '#a5f3fc';
+            ctx.beginPath();
+            ctx.arc(tipX, tipY, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.fillStyle = 'rgba(154, 209, 222, 0.55)';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+
+        // Current label & strength bar
+        const statusText = inDanger ? 'VORTEX' : (inEddy ? 'EDDY' : 'CALM');
+        ctx.fillStyle = inDanger ? '#fdba74' : (inEddy ? '#67e8f9' : PALETTE.TEXT_MUTED);
+        ctx.font = '700 10px "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('FLOW ' + statusText, x + 38, y + 15);
+
+        const barX = x + 38;
+        const barY = y + 22;
+        const barW = w - 50;
+        const barH = 6;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        traceRoundedRect(ctx, barX, barY, barW, barH, 3);
+        ctx.fill();
+
+        if (intensity > 0.02) {
+            ctx.fillStyle = inDanger ? '#f97316' : (intensity > 0.55 ? '#38bdf8' : '#2dd4bf');
+            traceRoundedRect(ctx, barX, barY, Math.max(barH, barW * intensity), barH, 3);
+            ctx.fill();
+        }
     }
 
     /**
@@ -411,16 +609,21 @@
         if (State.gameStatus !== CONFIG.STATUS.PLAYING) return;
 
         const col = State.collision;
+        const ed = State.eddies;
+        const tide = State.tide;
         const hasCollisionAlert = col && (col.flashTimer > 0 || col.recoveryTimer > 0.45) && col.lastMessage;
+        const hasTideWarning = tide && (tide.warningActive || tide.urgentWarning) && tide.warningMessage;
+        const hasDangerEddy = ed && ed.inDangerZone;
         const hasTiltAlert = State.unsafeTiltWarning || State.balanceZone === 'critical';
 
-        if (!hasCollisionAlert && !hasTiltAlert) return;
+        if (!hasCollisionAlert && !hasTideWarning && !hasDangerEddy && !hasTiltAlert) return;
 
         const { LOGICAL_WIDTH: W } = CONFIG.CANVAS;
         const pulse = 0.76 + 0.24 * Math.sin(State.elapsedTime * 11);
 
         let message = '';
         let isCritical = State.balanceZone === 'critical';
+        let isOceanAlert = false;
 
         if (hasCollisionAlert) {
             message = col.lastMessage;
@@ -430,21 +633,36 @@
             if (col.lastType === 'cargo_obstacle' || col.lastType === 'blocked_section') {
                 isCritical = true;
             }
+            if (col.lastType === 'blocked_section' && message.indexOf('FLOODED') !== -1) {
+                isOceanAlert = true;
+            }
+        } else if (hasTideWarning && (tide.urgentWarning || !hasTiltAlert)) {
+            message = tide.warningMessage;
+            isOceanAlert = true;
+            isCritical = Boolean(tide.urgentWarning);
+        } else if (hasDangerEddy) {
+            message = ed.dangerMessage || 'DANGER EDDY CORE \u2014 STEER OUT OF TURBULENT VORTEX!';
+            isCritical = true;
         } else {
             message = isCritical
                 ? 'UNSAFE CARGO TILT \u2014 COUNTER-STEER TO STABILIZE'
                 : 'CARGO BALANCE CAUTION \u2014 EASE TURNS';
         }
 
-        const pillW = 380;
+        const pillW = 410;
         const pillH = 26;
         const pillX = (W - pillW) / 2;
         const pillY = 74;
 
         ctx.save();
         ctx.globalAlpha *= pulse;
-        ctx.fillStyle = isCritical ? 'rgba(138, 34, 30, 0.9)' : 'rgba(122, 86, 20, 0.86)';
-        ctx.strokeStyle = isCritical ? '#eb5e55' : '#f2c14e';
+        if (isOceanAlert) {
+            ctx.fillStyle = isCritical ? 'rgba(12, 68, 102, 0.94)' : 'rgba(14, 84, 112, 0.9)';
+            ctx.strokeStyle = isCritical ? '#7dd3fc' : '#38bdf8';
+        } else {
+            ctx.fillStyle = isCritical ? 'rgba(138, 34, 30, 0.9)' : 'rgba(122, 86, 20, 0.86)';
+            ctx.strokeStyle = isCritical ? '#eb5e55' : '#f2c14e';
+        }
         ctx.lineWidth = 1.5;
         traceRoundedRect(ctx, pillX, pillY, pillW, pillH, 999);
         ctx.fill();
@@ -549,16 +767,56 @@
         }
 
         if (t.statusBannerAlpha > 0.01) {
-            drawAnimatedOverlayCard(ctx, t.statusBannerAlpha, 480, 148, function (cardX, cardY) {
-                const label = State.gameStatus.toUpperCase().replace('_', ' ');
-                ctx.fillStyle = PALETTE.BRASS;
-                ctx.font = '700 26px "Segoe UI", sans-serif';
-                ctx.fillText(label, W / 2, cardY + 62);
+            const status = State.gameStatus;
+            const tide = State.tide || {};
+            if (status === CONFIG.STATUS.GAME_OVER) {
+                drawAnimatedOverlayCard(ctx, t.statusBannerAlpha, 540, 196, function (cardX, cardY) {
+                    ctx.fillStyle = '#7dd3fc';
+                    ctx.font = '700 12px "Segoe UI", sans-serif';
+                    ctx.fillText('MOON-TIDE CYCLE COMPLETE \u00B7 LEVEL ' + levelData.id, W / 2, cardY + 36);
 
-                ctx.fillStyle = PALETTE.TEXT_MUTED;
-                ctx.font = '400 15px "Segoe UI", sans-serif';
-                ctx.fillText('Press R to Reset', W / 2, cardY + 104);
-            });
+                    ctx.fillStyle = '#fb923c';
+                    ctx.font = '700 28px "Segoe UI", sans-serif';
+                    ctx.fillText('TIDE FLOODED THE ROUTE', W / 2, cardY + 72);
+
+                    ctx.fillStyle = PALETTE.TEXT_LIGHT;
+                    ctx.font = '600 14px "Segoe UI", sans-serif';
+                    ctx.fillText(tide.failureReason || 'Coastal route closed before reaching the beacon', W / 2, cardY + 104, 496);
+
+                    ctx.fillStyle = PALETTE.TEXT_MUTED;
+                    ctx.font = '400 13px "Segoe UI", sans-serif';
+                    const cpText = 'Checkpoints ' + (State.checkpointsReached || 0) + '/' + (State.totalCheckpoints || 0);
+                    const lvlText = 'Tide Level ' + (tide.levelPct || 100) + '% (' + (tide.moonPhaseName || 'High Tide') + ')';
+                    ctx.fillText(cpText + '   \u00B7   ' + lvlText, W / 2, cardY + 134);
+
+                    ctx.fillStyle = PALETTE.FOAM;
+                    ctx.font = '600 14px "Segoe UI", sans-serif';
+                    ctx.fillText('Press R, Space, or Click Restart to Retry', W / 2, cardY + 168);
+                });
+            } else {
+                const isVictory = status === CONFIG.STATUS.VICTORY;
+                drawAnimatedOverlayCard(ctx, t.statusBannerAlpha, 520, 186, function (cardX, cardY) {
+                    ctx.fillStyle = '#6ee7b7';
+                    ctx.font = '700 12px "Segoe UI", sans-serif';
+                    ctx.fillText(isVictory ? 'ALL 7 TIDEPOOL ROUTES SURVEYED' : 'BEACON REACHED BEFORE HIGH TIDE', W / 2, cardY + 36);
+
+                    ctx.fillStyle = PALETTE.BRASS;
+                    ctx.font = '700 28px "Segoe UI", sans-serif';
+                    ctx.fillText(isVictory ? 'COASTAL SURVEY VICTORY!' : 'LEVEL ' + levelData.id + ' COMPLETE!', W / 2, cardY + 74);
+
+                    ctx.fillStyle = PALETTE.TEXT_MUTED;
+                    ctx.font = '400 14px "Segoe UI", sans-serif';
+                    ctx.fillText('Tide Left ' + formatTideTime(State.tideTimer) + '   \u00B7   Score ' + State.score, W / 2, cardY + 110);
+
+                    ctx.fillStyle = PALETTE.FOAM;
+                    ctx.font = '600 14px "Segoe UI", sans-serif';
+                    ctx.fillText(
+                        isVictory ? 'Press R or Click Restart to Replay  \u00B7  M for Menu' : 'Press Space or Tap for Next Level  \u00B7  R to Replay',
+                        W / 2,
+                        cardY + 152
+                    );
+                });
+            }
         }
     }
 
@@ -583,51 +841,44 @@
         ctx.globalAlpha = hudAlpha;
 
         // 1. Score panel
-        drawPanel(ctx, 20, topY, 112, panelH);
+        drawPanel(ctx, 20, topY, 110, panelH);
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 10px "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
         ctx.fillText('SCORE', 30, topY + 18);
         ctx.fillStyle = PALETTE.TEXT_LIGHT;
         ctx.font = '700 19px "Segoe UI", sans-serif';
-        ctx.fillText(String(State.score).padStart(5, '0'), 30, topY + 41, 92);
+        ctx.fillText(String(State.score).padStart(5, '0'), 30, topY + 41, 90);
 
         // 2. Level panel
-        drawPanel(ctx, 142, topY, 196, panelH);
+        drawPanel(ctx, 138, topY, 174, panelH);
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 10px "Segoe UI", sans-serif';
-        ctx.fillText('LEVEL ' + State.level + ' / ' + Levels.getTotalLevels(), 152, topY + 18);
+        ctx.fillText('LEVEL ' + State.level + ' / ' + Levels.getTotalLevels(), 148, topY + 18);
         ctx.fillStyle = PALETTE.TEXT_LIGHT;
-        ctx.font = '700 15px "Segoe UI", sans-serif';
-        ctx.fillText(levelData.name, 152, topY + 40, 176);
+        ctx.font = '700 14px "Segoe UI", sans-serif';
+        ctx.fillText(levelData.name, 148, topY + 40, 154);
 
         // 3. Balance Meter & Tilt Angle
-        renderBalanceGauge(ctx, 348, topY, 252, panelH);
+        renderBalanceGauge(ctx, 320, topY, 236, panelH);
 
         // 4. Cargo Weight & Load Stability
-        renderCargoGauge(ctx, 610, topY, 232, panelH);
+        renderCargoGauge(ctx, 564, topY, 218, panelH);
 
-        // 5. Visual Thermometer & Warm-Phase Expansion Indicator
-        renderTemperatureGauge(ctx, 852, topY, 168, panelH);
+        // 5. Visual Thermometer & Warm/Cool Phase Indicator
+        renderTemperatureGauge(ctx, 790, topY, 160, panelH);
 
-        // 6. Tide Timer panel
-        drawPanel(ctx, 1030, topY, 118, panelH);
-        ctx.fillStyle = PALETTE.TEXT_MUTED;
-        ctx.font = '600 10px "Segoe UI", sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText('TIDE TIMER', 1040, topY + 18);
-        ctx.fillStyle = PALETTE.BRASS;
-        ctx.font = '700 17px "Segoe UI", sans-serif';
-        ctx.fillText(formatTideTime(State.tideTimer), 1040, topY + 41, 98);
+        // 6. Moon-Phase, Tide Countdown & Rising Tide-Level Meter
+        renderMoonTidePanel(ctx, 958, topY, 210, panelH);
 
         // 7. Game Status badge
-        drawPanel(ctx, 1158, topY, 102, panelH);
+        drawPanel(ctx, 1176, topY, 84, panelH);
         ctx.fillStyle = PALETTE.TEXT_MUTED;
         ctx.font = '600 10px "Segoe UI", sans-serif';
-        ctx.fillText('STATUS', 1168, topY + 18);
+        ctx.fillText('STATUS', 1185, topY + 18);
         ctx.fillStyle = State.gameStatus === CONFIG.STATUS.PLAYING ? '#8de99b' : PALETTE.TEXT_LIGHT;
-        ctx.font = '700 13px "Segoe UI", sans-serif';
-        ctx.fillText(State.gameStatus.toUpperCase().replace('_', ' '), 1168, topY + 40, 82);
+        ctx.font = '700 12px "Segoe UI", sans-serif';
+        ctx.fillText(State.gameStatus.toUpperCase().replace('_', ' '), 1185, topY + 40, 68);
 
         // 8. Route Progress, Unsafe Cargo Tilt Warning Pill & Modal Overlays
         renderRouteProgressPill(ctx);

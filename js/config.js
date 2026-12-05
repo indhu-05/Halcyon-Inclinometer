@@ -10,7 +10,7 @@
 
     const CONFIG = Object.freeze({
         GAME_TITLE: 'Tidepool Eddy Inclinometer',
-        VERSION: '0.13.0-phase13',
+        VERSION: '0.14.0-phase14',
 
         STORAGE_KEY: 'tidepool_eddy_inclinometer_v1',
 
@@ -215,6 +215,16 @@
             DANGER_TILT_MULT: 1.45,    // Extra tilt/disturbance inside dangerous eddy zones
             STABILITY_DRAIN_RATE: 18,  // Temporary cargo disturbance rate inside eddies
             STABILITY_RECOVER_RATE: 24 // Smooth recovery rate once clear of eddies
+        }),
+
+        // Moon-tide countdown, rising floodwater & route-blocking mechanics (Phase 14)
+        TIDE: Object.freeze({
+            BASE_WATER_Y: 646,         // Initial low-tide water baseline at seabed edge (px)
+            MAX_FLOOD_RISE_PX: 185,    // Maximum vertical flood rise across low-lying coastal zones (px)
+            WARNING_LEAD_RATIO: 0.16,  // Advance warning window before a route closure activates
+            URGENT_TIMER_SEC: 18,      // Countdown caution threshold (s)
+            CRITICAL_TIMER_SEC: 8,     // Countdown critical warning threshold (s)
+            TRAPPED_FAIL_DELAY: 1.1    // Grace beat (s) when trapped behind a newly flooded full closure
         }),
 
         // Neat coastal visual palette (soft blue, sea green, sandy beige, natural rock)
